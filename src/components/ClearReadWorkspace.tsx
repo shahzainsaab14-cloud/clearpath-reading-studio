@@ -42,6 +42,7 @@ import {
   type FontChoice,
   type ReadingDocument,
 } from "@/lib/reading";
+import { pickBrowserVoice } from "@/lib/speech";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -50,7 +51,14 @@ const FONT_FAMILIES: Record<FontChoice, string> = {
 };
 
 type SourceTab = "samples" | "paste" | "pdf";
-type SpeechStatus = "idle" | "playing" | "paused";
+type SpeechStatus = "idle" | "loading" | "playing" | "paused";
+type SpeechEngine = "neural" | "browser";
+type NeuralModel = {
+  generate: (
+    text: string,
+    options: { voice: "af_heart" },
+  ) => Promise<{ toBlob: () => Blob }>;
+};
 
 type RangeControlProps = {
   label: string;
@@ -156,14 +164,20 @@ export function ClearReadWorkspace() {
   const [rate, setRate] = useState(1);
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>("idle");
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [speechMessage, setSpeechMessage] = useState("");
   const [currentSentence, setCurrentSentence] = useState(0);
 
   const focusContainerRef = useRef<HTMLDivElement>(null);
   const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const speechSessionRef = useRef(0);
   const rateRef = useRef(rate);
+  const speechEngineRef = useRef<SpeechEngine>("neural");
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
-  const speakFromRef = useRef<(index: number, session: number) => void>(() => {});
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const neuralModelRef = useRef<Promise<NeuralModel> | null>(null);
+  const audioCacheRef = useRef<Map<number, Promise<Blob>>>(new Map());
+  const startSpeechRef = useRef<(index: number, session: number) => Promise<void>>(async () => {});
 
   const readability = useMemo(() => getReadability(documentData.text), [documentData.text]);
   const paragraphData = useMemo(() => {
@@ -180,15 +194,31 @@ export function ClearReadWorkspace() {
     [paragraphData],
   );
 
+  const releaseAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    audioRef.current = null;
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    audioUrlRef.current = null;
+  }, []);
+
   useEffect(() => {
     setSpeechSupported(
-      "speechSynthesis" in window && "SpeechSynthesisUtterance" in window,
+      typeof Audio !== "undefined" ||
+        ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window),
     );
     return () => {
       speechSessionRef.current += 1;
+      releaseAudio();
       window.speechSynthesis?.cancel();
     };
-  }, []);
+  }, [releaseAudio]);
 
   useEffect(() => {
     if (speechStatus !== "playing") return;
@@ -199,46 +229,183 @@ export function ClearReadWorkspace() {
     });
   }, [currentSentence, speechStatus]);
 
-  const speakFrom = useCallback(
+  const getNeuralModel = useCallback(async (session: number) => {
+    let request = neuralModelRef.current;
+    if (!request) {
+      if (session === speechSessionRef.current) setSpeechMessage("Loading neural voice…");
+      request = (async () => {
+        const { KokoroTTS } = await import("kokoro-js");
+        const options = "gpu" in navigator
+          ? { dtype: "q8" as const, device: "webgpu" as const }
+          : { dtype: "q4" as const, device: "wasm" as const };
+        return (await KokoroTTS.from_pretrained(
+          "onnx-community/Kokoro-82M-v1.0-ONNX",
+          options,
+        )) as unknown as NeuralModel;
+      })();
+      neuralModelRef.current = request;
+    }
+    try {
+      return await request;
+    } catch (error) {
+      if (neuralModelRef.current === request) neuralModelRef.current = null;
+      throw error;
+    }
+  }, []);
+
+  const prepareNeuralAudio = useCallback(
+    async (index: number, session: number) => {
+      const sentence = sentences[index];
+      if (!sentence) throw new Error("Sentence unavailable");
+      let request = audioCacheRef.current.get(index);
+      if (!request) {
+        request = getNeuralModel(session)
+          .then((model) => model.generate(sentence.text, { voice: "af_heart" }))
+          .then((audio) => audio.toBlob());
+        audioCacheRef.current.set(index, request);
+      }
+      try {
+        return await request;
+      } catch (error) {
+        if (audioCacheRef.current.get(index) === request) audioCacheRef.current.delete(index);
+        throw error;
+      }
+    },
+    [getNeuralModel, sentences],
+  );
+
+  const stopSpeech = useCallback(
+    (reset = true) => {
+      speechSessionRef.current += 1;
+      releaseAudio();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      utteranceRef.current = null;
+      audioCacheRef.current.clear();
+      setSpeechStatus("idle");
+      setSpeechMessage("");
+      if (reset) setCurrentSentence(0);
+    },
+    [releaseAudio],
+  );
+
+  const startBrowserSpeech = useCallback(
     (index: number, session: number) => {
-      if (session !== speechSessionRef.current || !("speechSynthesis" in window)) return;
+      if (session !== speechSessionRef.current) return;
       const sentence = sentences[index];
       if (!sentence) {
         setSpeechStatus("idle");
+        setSpeechMessage("");
         return;
       }
+      if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+        setSpeechStatus("idle");
+        setSpeechMessage("Read aloud is unavailable in this browser.");
+        return;
+      }
+      speechEngineRef.current = "browser";
+      releaseAudio();
       const utterance = new SpeechSynthesisUtterance(sentence.text);
       utterance.rate = rateRef.current;
+      const selectedVoice = pickBrowserVoice(window.speechSynthesis.getVoices());
+      if (selectedVoice) utterance.voice = selectedVoice;
       utteranceRef.current = utterance;
       utterance.onend = () => {
         if (session !== speechSessionRef.current) return;
         const nextIndex = index + 1;
         if (nextIndex < sentences.length) {
           setCurrentSentence(nextIndex);
-          speakFromRef.current(nextIndex, session);
+          void startSpeechRef.current(nextIndex, session);
         } else {
           setSpeechStatus("idle");
+          setSpeechMessage("");
         }
       };
       utterance.onerror = () => {
-        if (session === speechSessionRef.current) setSpeechStatus("idle");
+        if (session !== speechSessionRef.current) return;
+        setSpeechStatus("idle");
+        setSpeechMessage("Browser speech could not start. Try again.");
       };
-      window.speechSynthesis.speak(utterance);
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        setSpeechStatus("idle");
+        setSpeechMessage("Browser speech could not start. Try again.");
+        return;
+      }
+      setSpeechStatus("playing");
+      setSpeechMessage("Browser voice fallback");
     },
-    [sentences],
+    [releaseAudio, sentences],
+  );
+
+  const startNeuralSpeech = useCallback(
+    async (index: number, session: number) => {
+      if (session !== speechSessionRef.current) return;
+      try {
+        setSpeechStatus("loading");
+        setSpeechMessage(
+          neuralModelRef.current ? "Preparing neural audio…" : "Loading neural voice…",
+        );
+        const blob = await prepareNeuralAudio(index, session);
+        if (session !== speechSessionRef.current) return;
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.preload = "auto";
+        audio.playbackRate = rateRef.current;
+        audioRef.current = audio;
+        audioUrlRef.current = url;
+        audio.onended = () => {
+          if (audioUrlRef.current === url) {
+            URL.revokeObjectURL(url);
+            audioUrlRef.current = null;
+            audioRef.current = null;
+          }
+          if (session !== speechSessionRef.current) return;
+          const nextIndex = index + 1;
+          if (nextIndex < sentences.length) {
+            setCurrentSentence(nextIndex);
+            void startSpeechRef.current(nextIndex, session);
+          } else {
+            setSpeechStatus("idle");
+            setSpeechMessage("");
+          }
+        };
+        audio.onerror = () => {
+          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
+          releaseAudio();
+          startBrowserSpeech(index, session);
+        };
+        await audio.play();
+        if (session !== speechSessionRef.current) return;
+        setSpeechStatus("playing");
+        setSpeechMessage("Neural voice · af_heart");
+        if (index + 1 < sentences.length) {
+          void prepareNeuralAudio(index + 1, session).catch(() => undefined);
+        }
+      } catch {
+        if (session !== speechSessionRef.current || speechEngineRef.current === "browser") return;
+        releaseAudio();
+        startBrowserSpeech(index, session);
+      }
+    },
+    [prepareNeuralAudio, releaseAudio, sentences.length, startBrowserSpeech],
+  );
+
+  const startSpeech = useCallback(
+    async (index: number, session: number) => {
+      if (session !== speechSessionRef.current) return;
+      if (speechEngineRef.current === "browser") {
+        startBrowserSpeech(index, session);
+      } else {
+        await startNeuralSpeech(index, session);
+      }
+    },
+    [startBrowserSpeech, startNeuralSpeech],
   );
 
   useEffect(() => {
-    speakFromRef.current = speakFrom;
-  }, [speakFrom]);
-
-  const stopSpeech = useCallback((reset = true) => {
-    speechSessionRef.current += 1;
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    utteranceRef.current = null;
-    setSpeechStatus("idle");
-    if (reset) setCurrentSentence(0);
-  }, []);
+    startSpeechRef.current = startSpeech;
+  }, [startSpeech]);
 
   const loadDocument = (nextDocument: ReadingDocument) => {
     stopSpeech();
@@ -250,39 +417,67 @@ export function ClearReadWorkspace() {
   };
 
   const handlePlayPause = () => {
-    if (!speechSupported || !sentences.length) return;
+    if (!speechSupported || !sentences.length || speechStatus === "loading") return;
     if (speechStatus === "playing") {
-      window.speechSynthesis.pause();
+      if (speechEngineRef.current === "neural") audioRef.current?.pause();
+      else window.speechSynthesis.pause();
       setSpeechStatus("paused");
       return;
     }
     if (speechStatus === "paused") {
-      window.speechSynthesis.resume();
-      setSpeechStatus("playing");
+      if (speechEngineRef.current === "browser") {
+        window.speechSynthesis.resume();
+        setSpeechStatus("playing");
+        return;
+      }
+      const audio = audioRef.current;
+      if (!audio) return;
+      void audio.play().then(() => {
+        if (audioRef.current === audio) setSpeechStatus("playing");
+      }).catch(() => {
+        if (audioRef.current !== audio) return;
+        releaseAudio();
+        startBrowserSpeech(currentSentence, speechSessionRef.current);
+      });
       return;
     }
-    window.speechSynthesis.cancel();
+    releaseAudio();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    audioCacheRef.current.clear();
+    speechEngineRef.current = "neural";
     const session = speechSessionRef.current + 1;
     speechSessionRef.current = session;
-    setCurrentSentence((current) => Math.min(current, sentences.length - 1));
-    setSpeechStatus("playing");
-    speakFromRef.current(Math.min(currentSentence, sentences.length - 1), session);
+    const startIndex = Math.min(currentSentence, sentences.length - 1);
+    setCurrentSentence(startIndex);
+    setSpeechStatus("loading");
+    void startSpeechRef.current(startIndex, session);
   };
 
   const handleRateChange = (nextRate: number) => {
     rateRef.current = nextRate;
     setRate(nextRate);
     if (speechStatus === "idle") return;
+    if (speechEngineRef.current === "neural") {
+      if (audioRef.current) audioRef.current.playbackRate = nextRate;
+      return;
+    }
     window.speechSynthesis.cancel();
     const session = speechSessionRef.current + 1;
     speechSessionRef.current = session;
     setSpeechStatus("playing");
-    speakFromRef.current(currentSentence, session);
+    void startSpeechRef.current(currentSentence, session);
   };
 
   const jumpToSentence = (index: number) => {
+    const continuePlaying = speechStatus !== "idle";
     stopSpeech(false);
     setCurrentSentence(index);
+    if (continuePlaying) {
+      const session = speechSessionRef.current + 1;
+      speechSessionRef.current = session;
+      setSpeechStatus(speechEngineRef.current === "browser" ? "playing" : "loading");
+      void startSpeechRef.current(index, session);
+    }
   };
 
   const handlePaste = () => {
@@ -383,7 +578,13 @@ export function ClearReadWorkspace() {
       : {};
 
   const speechButtonLabel =
-    speechStatus === "playing" ? "Pause" : speechStatus === "paused" ? "Resume" : "Play";
+    speechStatus === "loading"
+      ? "Loading"
+      : speechStatus === "playing"
+        ? "Pause"
+        : speechStatus === "paused"
+          ? "Resume"
+          : "Play";
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -640,9 +841,15 @@ export function ClearReadWorkspace() {
                 type="button"
                 className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
                 onClick={handlePlayPause}
-                disabled={!speechSupported || !sentences.length}
+                disabled={!speechSupported || !sentences.length || speechStatus === "loading"}
               >
-                {speechStatus === "playing" ? <Pause size={13} /> : <Play size={13} />}
+                {speechStatus === "loading" ? (
+                  <LoaderCircle size={13} className="animate-spin" />
+                ) : speechStatus === "playing" ? (
+                  <Pause size={13} />
+                ) : (
+                  <Play size={13} />
+                )}
                 {speechButtonLabel}
               </button>
               <button
@@ -672,6 +879,17 @@ export function ClearReadWorkspace() {
                 </button>
               ))}
             </div>
+            {speechMessage && (
+              <p
+                className={`mt-3 flex items-center gap-1.5 text-[10px] leading-4 ${speechStatus === "idle" ? "text-destructive" : "text-muted-foreground"}`}
+                role="status"
+              >
+                {speechStatus === "loading" && (
+                  <LoaderCircle size={11} className="shrink-0 animate-spin" />
+                )}
+                <span>{speechMessage}</span>
+              </p>
+            )}
             {!speechSupported && (
               <p className="mt-3 text-[10px] leading-4 text-muted-foreground">
                 Read aloud is not supported by this browser. All other tools remain available.
