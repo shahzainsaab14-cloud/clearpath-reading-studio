@@ -1,0 +1,783 @@
+import { flushSync } from "react-dom";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import {
+  BookOpenText,
+  ChevronRight,
+  FileText,
+  Headphones,
+  LoaderCircle,
+  Menu,
+  Pause,
+  Play,
+  Printer,
+  ScanLine,
+  Settings2,
+  Square,
+  Type,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  SAMPLE_DOCUMENTS,
+  getParagraphs,
+  getReadability,
+  splitSentences,
+  type FontChoice,
+  type ReadingDocument,
+} from "@/lib/reading";
+
+const FONT_FAMILIES: Record<FontChoice, string> = {
+  atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: '"SFMono-Regular", Consolas, "Liberation Mono", monospace',
+};
+
+type SourceTab = "samples" | "paste" | "pdf";
+type SpeechStatus = "idle" | "playing" | "paused";
+
+type RangeControlProps = {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  displayValue: string;
+  onChange: (value: number) => void;
+};
+
+function RangeControl({
+  label,
+  value,
+  min,
+  max,
+  step,
+  displayValue,
+  onChange,
+}: RangeControlProps) {
+  return (
+    <div className="range-row">
+      <label className="range-label">
+        <span>{label}</span>
+        <output className="range-value">{displayValue}</output>
+      </label>
+      <input
+        className="range-input"
+        type="range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  );
+}
+
+function SwitchControl({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="switch-row">
+      <div className="min-w-0">
+        <div className="text-xs font-medium">{label}</div>
+        <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{description}</p>
+      </div>
+      <button
+        type="button"
+        className="switch-control"
+        role="switch"
+        aria-label={label}
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+      />
+    </div>
+  );
+}
+
+function BionicText({ text }: { text: string }) {
+  return text.split(/(\s+)/).map((part, index) => {
+    if (/^\s+$/.test(part)) return <span key={index}>{part}</span>;
+    const word = part.match(/^[\p{L}\p{N}]+/u)?.[0] ?? part;
+    const prefixLength = Math.max(1, Math.ceil(word.length * 0.45));
+    return (
+      <span key={index}>
+        <strong className="bionic-prefix">{part.slice(0, prefixLength)}</strong>
+        {part.slice(prefixLength)}
+      </span>
+    );
+  });
+}
+
+export function ClearReadWorkspace() {
+  const [documentData, setDocumentData] = useState<ReadingDocument>(
+    SAMPLE_DOCUMENTS[0]!,
+  );
+  const [sourceTab, setSourceTab] = useState<SourceTab>("samples");
+  const [pasteText, setPasteText] = useState("");
+  const [pasteError, setPasteError] = useState("");
+  const [pdfError, setPdfError] = useState("");
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"original" | "adaptive">("adaptive");
+  const [font, setFont] = useState<FontChoice>("atkinson");
+  const [fontSize, setFontSize] = useState(18);
+  const [lineHeight, setLineHeight] = useState(1.8);
+  const [letterSpacing, setLetterSpacing] = useState(0.02);
+  const [measure, setMeasure] = useState(66);
+  const [bionic, setBionic] = useState(false);
+  const [focusRuler, setFocusRuler] = useState(false);
+  const [focusY, setFocusY] = useState(150);
+  const [rate, setRate] = useState(1);
+  const [speechStatus, setSpeechStatus] = useState<SpeechStatus>("idle");
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [currentSentence, setCurrentSentence] = useState(0);
+
+  const focusContainerRef = useRef<HTMLDivElement>(null);
+  const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const speechSessionRef = useRef(0);
+  const rateRef = useRef(rate);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakFromRef = useRef<(index: number, session: number) => void>(() => {});
+
+  const readability = useMemo(() => getReadability(documentData.text), [documentData.text]);
+  const paragraphData = useMemo(() => {
+    let sentenceIndex = 0;
+    return getParagraphs(documentData.text).map((paragraph) => ({
+      sentences: splitSentences(paragraph).map((text) => ({
+        text,
+        index: sentenceIndex++,
+      })),
+    }));
+  }, [documentData.text]);
+  const sentences = useMemo(
+    () => paragraphData.flatMap((paragraph) => paragraph.sentences),
+    [paragraphData],
+  );
+
+  useEffect(() => {
+    setSpeechSupported(
+      "speechSynthesis" in window && "SpeechSynthesisUtterance" in window,
+    );
+    return () => {
+      speechSessionRef.current += 1;
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (speechStatus !== "playing") return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    sentenceRefs.current[currentSentence]?.scrollIntoView({
+      block: "center",
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [currentSentence, speechStatus]);
+
+  const speakFrom = useCallback(
+    (index: number, session: number) => {
+      if (session !== speechSessionRef.current || !("speechSynthesis" in window)) return;
+      const sentence = sentences[index];
+      if (!sentence) {
+        setSpeechStatus("idle");
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(sentence.text);
+      utterance.rate = rateRef.current;
+      utteranceRef.current = utterance;
+      utterance.onend = () => {
+        if (session !== speechSessionRef.current) return;
+        const nextIndex = index + 1;
+        if (nextIndex < sentences.length) {
+          setCurrentSentence(nextIndex);
+          speakFromRef.current(nextIndex, session);
+        } else {
+          setSpeechStatus("idle");
+        }
+      };
+      utterance.onerror = () => {
+        if (session === speechSessionRef.current) setSpeechStatus("idle");
+      };
+      window.speechSynthesis.speak(utterance);
+    },
+    [sentences],
+  );
+
+  useEffect(() => {
+    speakFromRef.current = speakFrom;
+  }, [speakFrom]);
+
+  const stopSpeech = useCallback((reset = true) => {
+    speechSessionRef.current += 1;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    utteranceRef.current = null;
+    setSpeechStatus("idle");
+    if (reset) setCurrentSentence(0);
+  }, []);
+
+  const loadDocument = (nextDocument: ReadingDocument) => {
+    stopSpeech();
+    setDocumentData(nextDocument);
+    setPdfError("");
+    setPasteError("");
+    setControlsOpen(false);
+    setFocusY(150);
+  };
+
+  const handlePlayPause = () => {
+    if (!speechSupported || !sentences.length) return;
+    if (speechStatus === "playing") {
+      window.speechSynthesis.pause();
+      setSpeechStatus("paused");
+      return;
+    }
+    if (speechStatus === "paused") {
+      window.speechSynthesis.resume();
+      setSpeechStatus("playing");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const session = speechSessionRef.current + 1;
+    speechSessionRef.current = session;
+    setCurrentSentence((current) => Math.min(current, sentences.length - 1));
+    setSpeechStatus("playing");
+    speakFromRef.current(Math.min(currentSentence, sentences.length - 1), session);
+  };
+
+  const handleRateChange = (nextRate: number) => {
+    rateRef.current = nextRate;
+    setRate(nextRate);
+    if (speechStatus === "idle") return;
+    window.speechSynthesis.cancel();
+    const session = speechSessionRef.current + 1;
+    speechSessionRef.current = session;
+    setSpeechStatus("playing");
+    speakFromRef.current(currentSentence, session);
+  };
+
+  const jumpToSentence = (index: number) => {
+    stopSpeech(false);
+    setCurrentSentence(index);
+  };
+
+  const handlePaste = () => {
+    const text = pasteText.trim();
+    if (!text) {
+      setPasteError("Paste some text before opening the document.");
+      return;
+    }
+    loadDocument({ title: "Pasted document", text, source: "Pasted text · Stored only in this tab" });
+    setSourceTab("samples");
+  };
+
+  const handlePdf = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setPdfError("");
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setPdfError("Choose a PDF file to continue.");
+      return;
+    }
+    setPdfLoading(true);
+    stopSpeech();
+    try {
+      const [{ getDocument, GlobalWorkerOptions }, workerModule] = await Promise.all([
+        import("pdfjs-dist"),
+        import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+      ]);
+      GlobalWorkerOptions.workerSrc = workerModule.default;
+      const buffer = await file.arrayBuffer();
+      const loadingTask = getDocument({ data: new Uint8Array(buffer) });
+      const pdf = await loadingTask.promise;
+      const pages: string[] = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        let pageText = "";
+        for (const item of content.items) {
+          if ("str" in item) {
+            pageText += item.str;
+            pageText += item.hasEOL ? "\n" : " ";
+          }
+        }
+        if (pageText.trim()) pages.push(pageText.trim());
+      }
+      await loadingTask.destroy();
+      const text = pages.join("\n\n").trim();
+      if (!text) {
+        setPdfError(
+          "No readable text was found. This PDF may be empty or contain only scanned images. Try pasting the text instead.",
+        );
+        return;
+      }
+      loadDocument({
+        title: file.name.replace(/\.pdf$/i, ""),
+        text,
+        source: `${pdf.numPages} ${pdf.numPages === 1 ? "page" : "pages"} · Read locally`,
+      });
+    } catch {
+      setPdfError(
+        "This PDF could not be opened. It may be damaged, encrypted, or unsupported. Try another file or paste the text.",
+      );
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  const handleFocusPointer = (event: PointerEvent<HTMLDivElement>) => {
+    if (!focusRuler || viewMode !== "adaptive") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setFocusY(Math.max(38, Math.min(event.clientY - bounds.top, bounds.height - 38)));
+  };
+
+  const handleFocusKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!focusRuler || viewMode !== "adaptive") return;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const height = focusContainerRef.current?.clientHeight ?? 500;
+    setFocusY((current) =>
+      Math.max(38, Math.min(height - 38, current + (event.key === "ArrowDown" ? 32 : -32))),
+    );
+  };
+
+  const handlePrint = () => {
+    flushSync(() => setViewMode("adaptive"));
+    window.print();
+  };
+
+  const articleStyle: CSSProperties =
+    viewMode === "adaptive"
+      ? {
+          fontFamily: FONT_FAMILIES[font],
+          fontSize: `${fontSize}px`,
+          lineHeight,
+          letterSpacing: `${letterSpacing}em`,
+          maxWidth: `${measure}ch`,
+        }
+      : {};
+
+  const speechButtonLabel =
+    speechStatus === "playing" ? "Pause" : speechStatus === "paused" ? "Resume" : "Play";
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="app-header print:hidden">
+        <div className="flex h-full items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              className="mobile-only h-9 w-9 shrink-0 items-center justify-center rounded-md border border-input bg-card"
+              aria-label="Open reading controls"
+              aria-expanded={controlsOpen}
+              aria-controls="reading-controls"
+              onClick={() => setControlsOpen(true)}
+            >
+              <Menu size={17} />
+            </button>
+            <div className="brand-mark shrink-0" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="min-w-0">
+              <div className="truncate text-[17px] font-bold tracking-[-0.035em]">ClearRead</div>
+              <div className="hidden text-[9px] font-semibold uppercase tracking-[0.15em] text-muted-foreground sm:block">
+                Reading workspace
+              </div>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+            <div className="hidden items-center gap-2 text-[11px] font-medium text-muted-foreground md:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              Local only · Nothing uploaded
+            </div>
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:px-4"
+              onClick={handlePrint}
+            >
+              <Printer size={14} />
+              <span className="hidden sm:inline">Print / Save PDF</span>
+              <span className="sr-only sm:hidden">Print / Save PDF</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section className="telemetry-bar print:hidden" aria-label="Document readability summary">
+        <dl className="telemetry-grid mx-auto max-w-[1600px] px-4 sm:px-6">
+          <div className="telemetry-item">
+            <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Words</dt>
+            <dd className="mt-1 text-[17px] font-semibold tabular-nums tracking-[-0.02em]">
+              {readability.wordCount.toLocaleString()}
+            </dd>
+          </div>
+          <div className="telemetry-item">
+            <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Avg. sentence</dt>
+            <dd className="mt-1 text-[17px] font-semibold tabular-nums tracking-[-0.02em]">
+              {readability.averageWordsPerSentence.toFixed(1)} <span className="text-[10px] font-medium text-muted-foreground">words</span>
+            </dd>
+          </div>
+          <div className="telemetry-item">
+            <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Reading time · 200 WPM</dt>
+            <dd className="mt-1 text-[17px] font-semibold tabular-nums tracking-[-0.02em]">
+              {readability.readingMinutes} <span className="text-[10px] font-medium text-muted-foreground">min</span>
+            </dd>
+          </div>
+          <div className="telemetry-item">
+            <dt className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Flesch–Kincaid grade</dt>
+            <dd className="mt-1 text-[17px] font-semibold tabular-nums tracking-[-0.02em]">
+              {readability.grade.toFixed(1)}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {controlsOpen && (
+        <button
+          type="button"
+          className="mobile-backdrop"
+          aria-label="Close reading controls"
+          onClick={() => setControlsOpen(false)}
+        />
+      )}
+
+      <main className="workspace">
+        <aside
+          id="reading-controls"
+          className={`control-rail print:hidden ${controlsOpen ? "is-open" : ""}`}
+          aria-label="Reading controls"
+        >
+          <div className="mobile-only h-14 items-center justify-between border-b border-border px-5">
+            <span className="text-sm font-semibold">Reading controls</span>
+            <button
+              type="button"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-secondary"
+              aria-label="Close reading controls"
+              onClick={() => setControlsOpen(false)}
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <section className="control-section">
+            <h2 className="section-heading">
+              <BookOpenText size={12} /> Document
+            </h2>
+            <div className="source-tabs" role="tablist" aria-label="Document source">
+              {(["samples", "paste", "pdf"] as SourceTab[]).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={sourceTab === tab}
+                  className="source-tab capitalize"
+                  onClick={() => setSourceTab(tab)}
+                >
+                  {tab === "pdf" ? "PDF" : tab}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3">
+              {sourceTab === "samples" && (
+                <div role="tabpanel" aria-label="Sample documents">
+                  {SAMPLE_DOCUMENTS.map((sample) => (
+                    <button
+                      key={sample.title}
+                      type="button"
+                      className="sample-button"
+                      data-active={documentData.title === sample.title}
+                      onClick={() => loadDocument(sample)}
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-secondary text-muted-foreground">
+                        <FileText size={14} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[11px] font-semibold">{sample.title}</span>
+                        <span className="mt-0.5 block text-[9px] text-muted-foreground">
+                          {sample.title.includes("Exam") ? "Policies & schedules" : "Science study notes"}
+                        </span>
+                      </span>
+                      <ChevronRight size={13} className="text-muted-foreground" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {sourceTab === "paste" && (
+                <div role="tabpanel" aria-label="Paste text">
+                  <label htmlFor="paste-document" className="mb-2 block text-[11px] font-medium">
+                    Document text
+                  </label>
+                  <textarea
+                    id="paste-document"
+                    value={pasteText}
+                    onChange={(event) => {
+                      setPasteText(event.target.value);
+                      setPasteError("");
+                    }}
+                    placeholder="Paste your reading material here…"
+                    className="min-h-36 w-full resize-y rounded-md border border-input bg-background p-3 text-xs leading-5 text-foreground outline-hidden placeholder:text-muted-foreground focus:border-primary"
+                  />
+                  {pasteError && <p role="alert" className="mt-2 text-[10px] leading-4 text-destructive">{pasteError}</p>}
+                  <button
+                    type="button"
+                    className="mt-3 h-9 w-full rounded-md bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                    onClick={handlePaste}
+                  >
+                    Open pasted text
+                  </button>
+                </div>
+              )}
+
+              {sourceTab === "pdf" && (
+                <div role="tabpanel" aria-label="Upload PDF">
+                  <label className="upload-zone">
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      aria-label="PDF file"
+                      className="sr-only"
+                      onChange={handlePdf}
+                      disabled={pdfLoading}
+                    />
+                    {pdfLoading ? (
+                      <LoaderCircle size={22} className="animate-spin text-primary" />
+                    ) : (
+                      <Upload size={22} className="text-primary" />
+                    )}
+                    <span className="mt-3 text-xs font-semibold">
+                      {pdfLoading ? "Reading your PDF…" : "Choose a PDF"}
+                    </span>
+                    <span className="mt-1 max-w-[190px] text-[10px] leading-4 text-muted-foreground">
+                      Text is extracted in your browser. Files never leave your device.
+                    </span>
+                  </label>
+                  {pdfError && (
+                    <p role="alert" className="mt-3 rounded-md border border-destructive/25 bg-destructive/5 p-3 text-[10px] leading-4 text-destructive">
+                      {pdfError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="control-section">
+            <h2 className="section-heading">
+              <Type size={12} /> Typography
+            </h2>
+            <label className="mb-2 block text-xs font-medium">Reading font</label>
+            <Select value={font} onValueChange={(value) => setFont(value as FontChoice)}>
+              <SelectTrigger aria-label="Reading font" className="h-9 bg-card text-xs shadow-none">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="atkinson" className="text-xs">Atkinson Hyperlegible</SelectItem>
+                <SelectItem value="serif" className="font-serif text-xs">Georgia Serif</SelectItem>
+                <SelectItem value="mono" className="font-mono text-xs">Monospace</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="mt-4">
+              <RangeControl label="Font size" value={fontSize} min={15} max={24} step={1} displayValue={`${fontSize} px`} onChange={setFontSize} />
+              <RangeControl label="Line height" value={lineHeight} min={1.4} max={2.2} step={0.1} displayValue={lineHeight.toFixed(1)} onChange={setLineHeight} />
+              <RangeControl label="Letter spacing" value={letterSpacing} min={0} max={0.12} step={0.01} displayValue={`${letterSpacing.toFixed(2)} em`} onChange={setLetterSpacing} />
+              <RangeControl label="Max measure" value={measure} min={50} max={78} step={1} displayValue={`${measure} ch`} onChange={setMeasure} />
+            </div>
+          </section>
+
+          <section className="control-section">
+            <h2 className="section-heading">
+              <ScanLine size={12} /> Reading aids
+            </h2>
+            <SwitchControl
+              label="Bionic prefix bolding"
+              description="Emphasize the start of each word"
+              checked={bionic}
+              onChange={setBionic}
+            />
+            <SwitchControl
+              label="Reading focus ruler"
+              description="Move pointer or use ↑ and ↓ keys"
+              checked={focusRuler}
+              onChange={setFocusRuler}
+            />
+          </section>
+
+          <section className="control-section">
+            <h2 className="section-heading">
+              <Headphones size={12} /> Read aloud
+            </h2>
+            <div className="speech-controls">
+              <button
+                type="button"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
+                onClick={handlePlayPause}
+                disabled={!speechSupported || !sentences.length}
+              >
+                {speechStatus === "playing" ? <Pause size={13} /> : <Play size={13} />}
+                {speechButtonLabel}
+              </button>
+              <button
+                type="button"
+                className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-card text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-45"
+                aria-label="Stop read aloud"
+                onClick={() => stopSpeech()}
+                disabled={speechStatus === "idle"}
+              >
+                <Square size={12} fill="currentColor" />
+              </button>
+              <div className="flex h-9 items-center justify-center rounded-md border border-input bg-card font-mono text-[10px] text-muted-foreground" aria-label="Current sentence">
+                {sentences.length ? currentSentence + 1 : 0}/{sentences.length}
+              </div>
+            </div>
+            <div className="speed-options" aria-label="Read aloud speed">
+              {[0.75, 1, 1.25, 1.5].map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  className="speed-option"
+                  aria-pressed={rate === speed}
+                  aria-label={`${speed} times reading speed`}
+                  onClick={() => handleRateChange(speed)}
+                >
+                  {speed}×
+                </button>
+              ))}
+            </div>
+            {!speechSupported && (
+              <p className="mt-3 text-[10px] leading-4 text-muted-foreground">
+                Read aloud is not supported by this browser. All other tools remain available.
+              </p>
+            )}
+          </section>
+
+          <div className="flex items-start gap-2 px-5 py-4 text-[9px] leading-4 text-muted-foreground">
+            <Settings2 size={12} className="mt-0.5 shrink-0" />
+            Settings apply to Adaptive view. Click any sentence to choose where read aloud begins.
+          </div>
+        </aside>
+
+        <section className="document-stage" aria-label="Document workspace">
+          <div className="document-card">
+            <div className="document-toolbar print:hidden">
+              <div className="min-w-0">
+                <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-primary">Now reading</p>
+                <h1 className="document-title">{documentData.title}</h1>
+              </div>
+              <div className="view-toggle shrink-0" aria-label="Document view">
+                <button
+                  type="button"
+                  className="view-option min-w-24 px-4"
+                  aria-pressed={viewMode === "original"}
+                  onClick={() => setViewMode("original")}
+                >
+                  Original
+                </button>
+                <button
+                  type="button"
+                  className="view-option min-w-24 px-4"
+                  aria-pressed={viewMode === "adaptive"}
+                  onClick={() => setViewMode("adaptive")}
+                >
+                  Adaptive
+                </button>
+              </div>
+            </div>
+
+            <article className="document-sheet">
+              <header className="sheet-meta">
+                <span>{documentData.source}</span>
+                <span>{viewMode === "adaptive" ? "Adapted for comfortable reading" : "Original formatting"}</span>
+              </header>
+              <div
+                ref={focusContainerRef}
+                className="reading-scroll"
+                onPointerMove={handleFocusPointer}
+                onKeyDown={handleFocusKey}
+                tabIndex={focusRuler && viewMode === "adaptive" ? 0 : -1}
+                aria-label={focusRuler ? "Document text. Use up and down arrow keys to move the focus ruler." : "Document text"}
+              >
+                <div
+                  className={`reading-article ${viewMode === "original" ? "is-original" : ""}`}
+                  style={articleStyle}
+                >
+                  {paragraphData.map((paragraph, paragraphIndex) => (
+                    <p className="reading-paragraph" key={paragraphIndex}>
+                      {paragraph.sentences.map((sentence) => (
+                        <span
+                          key={sentence.index}
+                          ref={(element) => {
+                            sentenceRefs.current[sentence.index] = element;
+                          }}
+                          className="sentence"
+                          role="button"
+                          tabIndex={0}
+                          title="Start read aloud from this sentence"
+                          data-active={currentSentence === sentence.index}
+                          data-speaking={speechStatus !== "idle" && currentSentence === sentence.index}
+                          onClick={() => jumpToSentence(sentence.index)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              jumpToSentence(sentence.index);
+                            }
+                          }}
+                        >
+                          {bionic && viewMode === "adaptive" ? (
+                            <BionicText text={sentence.text} />
+                          ) : (
+                            sentence.text
+                          )}{" "}
+                        </span>
+                      ))}
+                    </p>
+                  ))}
+                </div>
+                {focusRuler && viewMode === "adaptive" && (
+                  <div aria-hidden="true">
+                    <div className="focus-shade" style={{ top: 0, height: Math.max(0, focusY - 38) }} />
+                    <div className="focus-shade" style={{ top: focusY + 38, bottom: 0 }} />
+                    <div data-testid="reading-focus-rule" className="focus-rule" style={{ top: focusY - 38 }} />
+                  </div>
+                )}
+              </div>
+            </article>
+            <div className="reading-help mt-3 flex items-center justify-between gap-4 px-1 text-[9px] leading-4 text-muted-foreground print:hidden">
+              <span>Processed on this device · No account required</span>
+              <span className="hidden sm:inline">Select a sentence to set the speech starting point</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
