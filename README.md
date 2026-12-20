@@ -1,28 +1,43 @@
-# Clearpath Reading Studio
+ClearRead
 
-Build "ClearRead", a serious, minimalist local-first reading accessibility tool in English (no backend, no login, no external APIs). Visual system: warm paper background #F6F3EC, crisp surface #FFFFFF with subtle #E5E0D5 hairline borders, ink #18181B, muted text #57534E, single accent #0F766E. Typography: Inter for UI controls, Atkinson Hyperlegible (via Google Fonts) plus serif and monospace options for the reading pane. No marketing hero, no emojis, no gradients: open straight into a clean two-column workspace (compact 300px left control rail, collapsible drawer on mobile; wide document canvas on the right) with a compact top telemetry bar showing word count, average words per sentence, estimated reading time at 200 WPM, and Flesch-Kincaid grade level. Parse uploaded PDFs strictly client-side with pdfjs-dist using Vite worker import ("pdfjs-dist/build/pdf.worker.min.mjs?url"), handling empty or scanned image-only PDFs with inline error states. Include paste-text input and 2 dense sample documents (School Exam Circular, Cellular Respiration Handout). Controls: Original vs Adaptive view toggle, font selector, font size (15–24px), line height (1.4–2.2), letter spacing (0–0.12em), max measure (50–78ch), bionic prefix bolding toggle, and a vertical reading focus ruler tracking pointer Y or arrow keys that softly dims lines outside the active band. Split text into sentences for Web Speech API (window.speechSynthesis) read-aloud with Play/Pause/Stop, speed (0.75x, 1x, 1.25x, 1.5x), active sentence highlight, and click-to-jump. Add a @media print stylesheet and "Print / Save PDF" button hiding UI chrome to export only the adapted document.
+Turn dense PDFs and pasted text into calm, readable pages directly in the browser.
+• Live Demo: vercel.app
+• Source Code: github.com
+• Hackathon: Cosmo Hacks 2026 (Middle/High School Division)
 
-The user has very few credits left: build it efficiently in one pass, without extra features.
+Why ClearRead
 
-This project was built with [Lovable](https://lovable.dev).
+Students and families deal every day with dense school circulars, exam schedules, and science handouts packed into small fonts and tight lines. For readers with dyslexia, ADHD, or visual fatigue, fighting the layout takes more energy than understanding the content. ClearRead removes signup walls, API rate limits, and server uploads by running the reading workspace directly on the user's device.
 
-**Live app**: https://clearpath-reading-studio.lovable.app
+Features
 
-## Build with Lovable
+• Local PDF & text input: Upload text-based PDFs parsed client-side with pdfjs-dist (bundled with a local Vite worker import), paste raw text, or test immediately with two built-in sample documents (School Exam Circular and Cellular Respiration Handout). Empty or image-only PDFs show clear inline notices.
+• Adaptive typography controls: Switch between Original and Adaptive views and tune font family (Atkinson Hyperlegible, serif, or monospace), font size (15–24px), line height (1.4–2.2), letter spacing (0–0.12em), and maximum line measure (50–78ch) on a warm paper palette (#F6F3EC background, #0F766E accent).
+• Focus aids: Toggle bionic word-prefix bolding and a reading focus ruler that tracks pointer movement or arrow keys while softly dimming surrounding lines.
+• Live readability telemetry: Instant client-side metrics for word count, average words per sentence, estimated reading time (200 WPM), and Flesch-Kincaid grade level.
+• Local neural read-aloud: Sentence-by-sentence playback via kokoro-js (onnx-community/Kokoro-82M-v1.0-ONNX, quantized q4f16 on WebGPU or q4 on WASM) with English voice options (am_michael, af_bella, bf_emma), speed control (0.75x–1.5x), active sentence highlighting, click-to-jump navigation, and automatic fallback to window.speechSynthesis.
+• Clean print & PDF export: Dedicated @media print stylesheet (Print / Save PDF) that hides UI controls and exports only the adapted document.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b680df61-b873-4a80-b61b-bb5c4d5a11ca).
+Privacy Note
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Document text and uploaded PDFs stay strictly on the user's device and are never uploaded to a backend server. On the first read-aloud run, the browser downloads the open-source Kokoro model weights into local cache so speech inference runs client-side.
 
-## Development
+Tech Stack
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+• React, TypeScript, Tailwind CSS, Vite
+• pdfjs-dist for client-side PDF parsing
+• kokoro-js (WebGPU / WASM) + Web Speech API fallback
+• Deployed on Vercel
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+Run Locally
+
+bash
+git clone https://github.com
+cd clearpath-reading-studio
+npm install
 npm run dev
-```
+Use code with caution.
+
+AI Disclosure
+
+This project was built with an AI-assisted workflow (vibe coding): Lovable was used to scaffold and iterate on the React interface and client-side modules from structured prompts, while product direction, accessibility controls, voice tuning, testing, and documentation were guided manually.
