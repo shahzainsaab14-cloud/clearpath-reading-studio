@@ -30,13 +30,13 @@ Tech Stack
 • Deployed on Vercel
 
 Run Locally
-
+↓
 bash
 git clone https://github.com
 cd clearpath-reading-studio
 npm install
 npm run dev
-Use code with caution.
+⬆
 
 AI Disclosure
 
