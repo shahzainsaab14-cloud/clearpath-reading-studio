@@ -19,4 +19,11 @@ describe("browser speech fallback", () => {
     const english = voice("English Default", "en-GB", true);
     expect(pickBrowserVoice([voice("Français", "fr-FR"), english])).toBe(english);
   });
+
+  it("prefers an English voice over a higher-quality voice in another language", () => {
+    const english = voice("Google UK English", "en-GB");
+    expect(
+      pickBrowserVoice([voice("Amélie Naturelle", "fr-FR"), english]),
+    ).toBe(english);
+  });
 });

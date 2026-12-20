@@ -1,7 +1,8 @@
 export type BrowserVoice = Pick<SpeechSynthesisVoice, "name" | "lang" | "default">;
 
 export function pickBrowserVoice<T extends BrowserVoice>(voices: readonly T[]): T | undefined {
-  return voices
+  const englishVoices = voices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+  return (englishVoices.length ? englishVoices : voices)
     .map((voice) => {
       const name = voice.name.toLowerCase();
       const language = voice.lang.toLowerCase();
