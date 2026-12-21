@@ -435,8 +435,10 @@ export function ClearReadWorkspace() {
         if (session !== speechSessionRef.current) return;
         setSpeechStatus("playing");
         setSpeechMessage(`Neural voice · ${neuralVoiceRef.current}`);
-        if (index + 1 < sentences.length) {
-          void prepareNeuralAudio(index + 1).catch(() => undefined);
+        // Prepare the next sentences while this one plays, so there is no
+        // long pause between phrases.
+        for (const next of [index + 1, index + 2]) {
+          if (next < sentences.length) void prepareNeuralAudio(next).catch(() => undefined);
         }
       } catch (error) {
         if (session !== speechSessionRef.current || speechEngineRef.current === "browser") return;
