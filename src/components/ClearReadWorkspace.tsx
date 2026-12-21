@@ -376,13 +376,13 @@ export function ClearReadWorkspace() {
       utterance.onerror = () => {
         if (session !== speechSessionRef.current) return;
         setSpeechStatus("idle");
-        setSpeechMessage("Browser speech could not start. Try again.");
+        setSpeechMessage(`Voice could not start${neuralErrorRef.current ? `: ${neuralErrorRef.current}` : ". Try again."}`);
       };
       try {
         window.speechSynthesis.speak(utterance);
       } catch {
         setSpeechStatus("idle");
-        setSpeechMessage("Browser speech could not start. Try again.");
+        setSpeechMessage(`Voice could not start${neuralErrorRef.current ? `: ${neuralErrorRef.current}` : ". Try again."}`);
         return;
       }
       setSpeechStatus("playing");
