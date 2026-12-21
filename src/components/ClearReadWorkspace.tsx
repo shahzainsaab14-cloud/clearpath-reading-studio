@@ -394,17 +394,7 @@ export function ClearReadWorkspace() {
         setSpeechMessage(
           neuralModelReadyRef.current ? "Preparing neural audio…" : "Loading neural voice…",
         );
-        const audioRequest = prepareNeuralAudio(index);
-        const browserAvailable =
-          "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-        if (!neuralModelReadyRef.current && browserAvailable) {
-          startBrowserSpeech(index, session, "Browser voice · neural loading");
-          void audioRequest.catch(() => {
-            if (session === speechSessionRef.current) neuralFailedRef.current = true;
-          });
-          return;
-        }
-        const blob = await audioRequest;
+        const blob = await prepareNeuralAudio(index);
         if (session !== speechSessionRef.current) return;
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
