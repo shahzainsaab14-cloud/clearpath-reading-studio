@@ -187,6 +187,7 @@ export function ClearReadWorkspace() {
   const neuralVoiceRef = useRef<NeuralVoice>("am_michael");
   const neuralModelReadyRef = useRef(false);
   const neuralFailedRef = useRef(false);
+  const neuralErrorRef = useRef("");
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
@@ -347,7 +348,7 @@ export function ClearReadWorkspace() {
       }
       if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
         setSpeechStatus("idle");
-        setSpeechMessage("Neural voice could not load, and this browser has no backup voice. Try Chrome or Edge.");
+        setSpeechMessage(`Neural voice could not load${neuralErrorRef.current ? `: ${neuralErrorRef.current}` : ""}`);
         return;
       }
       speechEngineRef.current = "browser";
@@ -432,9 +433,10 @@ export function ClearReadWorkspace() {
         if (index + 1 < sentences.length) {
           void prepareNeuralAudio(index + 1).catch(() => undefined);
         }
-      } catch {
+      } catch (error) {
         if (session !== speechSessionRef.current || speechEngineRef.current === "browser") return;
         neuralFailedRef.current = true;
+        neuralErrorRef.current = error instanceof Error ? error.message : String(error);
         releaseAudio();
         startBrowserSpeech(index, session);
       }
