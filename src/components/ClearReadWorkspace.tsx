@@ -175,6 +175,7 @@ export function ClearReadWorkspace() {
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>("idle");
   const [speechSupported, setSpeechSupported] = useState(false);
   const [speechMessage, setSpeechMessage] = useState("");
+  const [neuralDownloadPercent, setNeuralDownloadPercent] = useState<number | null>(null);
   const [currentSentence, setCurrentSentence] = useState(0);
   const [keyDetailsOpen, setKeyDetailsOpen] = useState(false);
   const [keySelection, setKeySelection] = useState<{ documentText: string; index: number } | null>(null);
@@ -186,6 +187,7 @@ export function ClearReadWorkspace() {
   const speechEngineRef = useRef<SpeechEngine>("neural");
   const neuralVoiceRef = useRef<NeuralVoice>("am_michael");
   const neuralModelReadyRef = useRef(false);
+  const neuralDownloadPercentRef = useRef<number | null>(null);
   const neuralFailedRef = useRef(false);
   const neuralErrorRef = useRef("");
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -258,6 +260,31 @@ export function ClearReadWorkspace() {
     let request = neuralModelRef.current;
     if (!request) {
       request = (async () => {
+        // Ask the browser to keep the downloaded model cached between visits.
+        void navigator.storage?.persist?.().catch(() => undefined);
+        const onDownloadProgress = (info: {
+          status?: string;
+          file?: string;
+          progress?: number;
+          loaded?: number;
+          total?: number;
+        }) => {
+          if (info.status !== "progress") return;
+          // Only track the model file itself; small config files would make
+          // the percentage jump around.
+          if (info.file && !info.file.endsWith(".onnx")) return;
+          const raw =
+            typeof info.progress === "number"
+              ? info.progress
+              : typeof info.loaded === "number" && typeof info.total === "number" && info.total > 0
+                ? (info.loaded / info.total) * 100
+                : null;
+          if (raw === null || !Number.isFinite(raw)) return;
+          const percent = Math.min(99, Math.max(0, Math.round(raw)));
+          if (percent === neuralDownloadPercentRef.current) return;
+          neuralDownloadPercentRef.current = percent;
+          setNeuralDownloadPercent(percent);
+        };
         // Load from CDN: bundling kokoro-js breaks its embedded espeak-ng language
         // data ("Invalid language identifier: en-us") in production builds.
         const { KokoroTTS } = await import(
@@ -274,14 +301,18 @@ export function ClearReadWorkspace() {
             return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
               dtype: "q4f16" as const,
               device: "webgpu" as const,
+              progress_callback: onDownloadProgress,
             })) as unknown as NeuralModel;
           } catch {
             // Some browsers expose WebGPU but cannot run the model; fall through to WASM.
           }
         }
         return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
-          dtype: "q4" as const,
+          // q8 WASM model is ~92 MB vs ~305 MB for q4, so first download is
+          // much faster on browsers without WebGPU. WebGPU stays q4f16.
+          dtype: "q8" as const,
           device: "wasm" as const,
+          progress_callback: onDownloadProgress,
         })) as unknown as NeuralModel;
       })();
       neuralModelRef.current = request;
@@ -289,15 +320,26 @@ export function ClearReadWorkspace() {
     try {
       const model = await request;
       neuralModelReadyRef.current = true;
+      neuralDownloadPercentRef.current = null;
+      setNeuralDownloadPercent(null);
       return model;
     } catch (error) {
       if (neuralModelRef.current === request) {
         neuralModelRef.current = null;
         neuralModelReadyRef.current = false;
+        neuralDownloadPercentRef.current = null;
+        setNeuralDownloadPercent(null);
       }
       throw error;
     }
   }, []);
+
+  useEffect(() => {
+    if (neuralDownloadPercent === null || speechStatus !== "loading" || neuralModelReadyRef.current) return;
+    setSpeechMessage(
+      `Downloading voice model… ${neuralDownloadPercent}% (first time only, please wait)`,
+    );
+  }, [neuralDownloadPercent, speechStatus]);
 
   useEffect(() => {
     if (!speechSupported) return;
@@ -436,10 +478,18 @@ export function ClearReadWorkspace() {
         setSpeechStatus("playing");
         setSpeechMessage(`Neural voice · ${neuralVoiceRef.current}`);
         // Prepare the next sentences while this one plays, so there is no
-        // long pause between phrases.
-        for (const next of [index + 1, index + 2]) {
-          if (next < sentences.length) void prepareNeuralAudio(next).catch(() => undefined);
-        }
+        // long pause between phrases. Sequential, not parallel: generating
+        // two at once on one model slows down the next sentence.
+        void (async () => {
+          for (const next of [index + 1, index + 2]) {
+            if (next >= sentences.length || session !== speechSessionRef.current) return;
+            try {
+              await prepareNeuralAudio(next);
+            } catch {
+              return;
+            }
+          }
+        })();
       } catch (error) {
         if (session !== speechSessionRef.current || speechEngineRef.current === "browser") return;
         neuralFailedRef.current = true;
