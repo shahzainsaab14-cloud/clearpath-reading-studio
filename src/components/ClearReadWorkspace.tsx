@@ -258,13 +258,20 @@ export function ClearReadWorkspace() {
     if (!request) {
       request = (async () => {
         const { KokoroTTS } = await import("kokoro-js");
-        const options = "gpu" in navigator
-          ? { dtype: "q4f16" as const, device: "webgpu" as const }
-          : { dtype: "q4" as const, device: "wasm" as const };
-        return (await KokoroTTS.from_pretrained(
-          "onnx-community/Kokoro-82M-v1.0-ONNX",
-          options,
-        )) as unknown as NeuralModel;
+        if ("gpu" in navigator) {
+          try {
+            return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
+              dtype: "q4f16" as const,
+              device: "webgpu" as const,
+            })) as unknown as NeuralModel;
+          } catch {
+            // Some browsers expose WebGPU but cannot run the model; fall through to WASM.
+          }
+        }
+        return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
+          dtype: "q4" as const,
+          device: "wasm" as const,
+        })) as unknown as NeuralModel;
       })();
       neuralModelRef.current = request;
     }
@@ -340,7 +347,7 @@ export function ClearReadWorkspace() {
       }
       if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
         setSpeechStatus("idle");
-        setSpeechMessage("Read aloud is unavailable in this browser.");
+        setSpeechMessage("Neural voice could not load, and this browser has no backup voice. Try Chrome or Edge.");
         return;
       }
       speechEngineRef.current = "browser";
@@ -531,6 +538,7 @@ export function ClearReadWorkspace() {
     else audioCacheRef.current.clear();
     neuralVoiceRef.current = nextVoice;
     setNeuralVoice(nextVoice);
+    if (speechStatus === "idle") setSpeechMessage("");
     if (restartNeural) {
       const session = speechSessionRef.current + 1;
       speechSessionRef.current = session;
