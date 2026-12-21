@@ -258,7 +258,11 @@ export function ClearReadWorkspace() {
     let request = neuralModelRef.current;
     if (!request) {
       request = (async () => {
-        const { KokoroTTS } = await import("kokoro-js");
+        // Load from CDN: bundling kokoro-js breaks its embedded espeak-ng language
+        // data ("Invalid language identifier: en-us") in production builds.
+        const { KokoroTTS } = await import(
+          /* @vite-ignore */ "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm"
+        );
         if ("gpu" in navigator) {
           try {
             return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
