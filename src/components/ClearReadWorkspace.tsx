@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import {
   SAMPLE_DOCUMENTS,
+  extractKeyDetails,
   getParagraphs,
   getReadability,
   splitSentences,
@@ -43,6 +44,7 @@ import {
   type ReadingDocument,
 } from "@/lib/reading";
 import { pickBrowserVoice } from "@/lib/speech";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -174,6 +176,8 @@ export function ClearReadWorkspace() {
   const [speechSupported, setSpeechSupported] = useState(false);
   const [speechMessage, setSpeechMessage] = useState("");
   const [currentSentence, setCurrentSentence] = useState(0);
+  const [keyDetailsOpen, setKeyDetailsOpen] = useState(false);
+  const [keySelection, setKeySelection] = useState<{ documentText: string; index: number } | null>(null);
 
   const focusContainerRef = useRef<HTMLDivElement>(null);
   const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([]);
@@ -204,6 +208,15 @@ export function ClearReadWorkspace() {
     () => paragraphData.flatMap((paragraph) => paragraph.sentences),
     [paragraphData],
   );
+  const keyDetails = useMemo(() => extractKeyDetails(sentences), [sentences]);
+
+  const selectKeyDetail = (index: number) => {
+    setKeySelection({ documentText: documentData.text, index });
+    sentenceRefs.current[index]?.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  };
 
   const releaseAudio = useCallback(() => {
     const audio = audioRef.current;
@@ -1011,6 +1024,31 @@ export function ClearReadWorkspace() {
                 <span>{documentData.source}</span>
                 <span>{viewMode === "adaptive" ? "Adapted for comfortable reading" : "Original formatting"}</span>
               </header>
+              <Collapsible open={keyDetailsOpen} onOpenChange={setKeyDetailsOpen} className="border-b border-border px-6 py-3 print:hidden">
+                <CollapsibleTrigger className="flex w-full items-center gap-2 text-left text-xs font-semibold">
+                  <ChevronRight size={14} className={`shrink-0 ${keyDetailsOpen ? "rotate-90" : ""}`} aria-hidden="true" />
+                  <span>Key Dates &amp; Requirements</span>
+                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{keyDetails.length}</span>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Key dates and requirements">
+                    {keyDetails.map((detail, index) => (
+                      <button
+                        key={`${detail.sentenceIndex}-${index}`}
+                        type="button"
+                        title={detail.label}
+                        aria-label={`${detail.kind === "date" ? "Date" : detail.kind === "time" ? "Time" : "Requirement"}: ${detail.label}`}
+                        aria-pressed={keySelection?.documentText === documentData.text && keySelection.index === detail.sentenceIndex}
+                        onClick={() => selectKeyDetail(detail.sentenceIndex)}
+                        className="max-w-full rounded-md border border-border bg-background px-2 py-1 text-left text-[11px] text-foreground hover:border-primary aria-pressed:border-primary aria-pressed:bg-accent"
+                      >
+                        <span className="block max-w-[32ch] truncate">{detail.label}</span>
+                      </button>
+                    ))}
+                    {!keyDetails.length && <p className="text-xs text-muted-foreground">No key dates or requirements found.</p>}
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
               <div
                 ref={focusContainerRef}
                 className="reading-scroll"
@@ -1036,6 +1074,7 @@ export function ClearReadWorkspace() {
                           tabIndex={0}
                           title="Start read aloud from this sentence"
                           data-active={currentSentence === sentence.index}
+                          data-key-match={keySelection?.documentText === documentData.text && keySelection.index === sentence.index}
                           data-speaking={speechStatus !== "idle" && currentSentence === sentence.index}
                           onClick={() => jumpToSentence(sentence.index)}
                           onKeyDown={(event) => {

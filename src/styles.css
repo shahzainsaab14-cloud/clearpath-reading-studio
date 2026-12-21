@@ -488,7 +488,8 @@ textarea:focus-visible,
   background: var(--secondary);
 }
 
-.sentence[data-active="true"] {
+.sentence[data-active="true"],
+.sentence[data-key-match="true"] {
   background: var(--soft-accent);
   box-shadow: 3px 0 0 var(--soft-accent), -3px 0 0 var(--soft-accent);
 }

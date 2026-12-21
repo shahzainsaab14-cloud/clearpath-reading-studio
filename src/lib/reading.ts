@@ -108,3 +108,36 @@ export function getParagraphs(text: string): string[] {
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
 }
+
+export type KeyDetail = {
+  kind: "date" | "time" | "requirement";
+  label: string;
+  sentenceIndex: number;
+};
+
+export function extractKeyDetails(
+  sentences: ReadonlyArray<{ text: string; index: number }>,
+): KeyDetail[] {
+  const details: KeyDetail[] = [];
+  const datePattern = /\b(?:0?[1-9]|[12]\d|3[01])\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b(?:\s+\d{4}\b)?/gi;
+  const timePattern = /\b(?:[01]\d|2[0-3]):[0-5]\d\b/g;
+  const requirementPattern = /\b(?:must|required|may\s+not|not\s+permitted|deadline|before)\b/i;
+
+  for (const sentence of sentences) {
+    const matches = [
+      ...Array.from(sentence.text.matchAll(datePattern), (match) => ({
+        kind: "date" as const, label: match[0], offset: match.index,
+      })),
+      ...Array.from(sentence.text.matchAll(timePattern), (match) => ({
+        kind: "time" as const, label: match[0], offset: match.index,
+      })),
+    ].sort((a, b) => a.offset - b.offset);
+    for (const match of matches) {
+      details.push({ kind: match.kind, label: match.label, sentenceIndex: sentence.index });
+    }
+    if (requirementPattern.test(sentence.text)) {
+      details.push({ kind: "requirement", label: sentence.text, sentenceIndex: sentence.index });
+    }
+  }
+  return details;
+}
