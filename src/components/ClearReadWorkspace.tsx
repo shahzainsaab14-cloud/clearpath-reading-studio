@@ -263,7 +263,13 @@ export function ClearReadWorkspace() {
         const { KokoroTTS } = await import(
           /* @vite-ignore */ "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm"
         );
-        if ("gpu" in navigator) {
+        const gpuAdapter =
+          "gpu" in navigator
+            ? await (navigator as Navigator & { gpu: { requestAdapter: () => Promise<unknown> } }).gpu
+                .requestAdapter()
+                .catch(() => null)
+            : null;
+        if (gpuAdapter) {
           try {
             return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
               dtype: "q4f16" as const,
