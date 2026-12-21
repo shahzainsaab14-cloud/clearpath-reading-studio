@@ -272,7 +272,7 @@ export function ClearReadWorkspace() {
         if (gpuAdapter) {
           try {
             return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
-              dtype: "q4f16" as const,
+              dtype: "fp32" as const,
               device: "webgpu" as const,
             })) as unknown as NeuralModel;
           } catch {
@@ -280,7 +280,7 @@ export function ClearReadWorkspace() {
           }
         }
         return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
-          dtype: "q4" as const,
+          dtype: "q8" as const,
           device: "wasm" as const,
         })) as unknown as NeuralModel;
       })();
