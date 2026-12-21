@@ -10,6 +10,13 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  vite: {
+    optimizeDeps: {
+      // kokoro-js embeds espeak-ng WASM via phonemizer; pre-bundling empties its
+      // language tables ("Invalid language identifier: en-us").
+      exclude: ["kokoro-js", "phonemizer", "@huggingface/transformers"],
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
