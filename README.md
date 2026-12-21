@@ -1,8 +1,8 @@
 ClearRead
 
 Turn dense PDFs and pasted text into calm, readable pages directly in the browser.
-• Live Demo: vercel.app
-• Source Code: github.com
+• Live Demo: https://clearpath-reading-studio.vercel.app/
+• Source Code: https://github.com/shahzainsaab14-cloud/clearpath-reading-studio
 • Hackathon: Cosmo Hacks 2026 (Middle/High School Division)
 
 Why ClearRead
@@ -32,7 +32,7 @@ Tech Stack
 Run Locally
 ↓
 bash
-git clone https://github.com
+git clone https://github.com/shahzainsaab14-cloud/clearpath-reading-studio.git
 cd clearpath-reading-studio
 npm install
 npm run dev
