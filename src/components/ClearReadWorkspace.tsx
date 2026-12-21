@@ -304,12 +304,7 @@ export function ClearReadWorkspace() {
     const warmUp = () => {
       void getNeuralModel().catch(() => undefined);
     };
-    if ("requestIdleCallback" in window) {
-      const idleId = window.requestIdleCallback(warmUp, { timeout: 1200 });
-      return () => window.cancelIdleCallback(idleId);
-    }
-    const timeoutId = setTimeout(warmUp, 250);
-    return () => clearTimeout(timeoutId);
+    warmUp();
   }, [getNeuralModel, speechSupported]);
 
   const prepareNeuralAudio = useCallback(
@@ -403,7 +398,7 @@ export function ClearReadWorkspace() {
       try {
         setSpeechStatus("loading");
         setSpeechMessage(
-          neuralModelReadyRef.current ? "Preparing neural audio…" : "Loading neural voice…",
+          neuralModelReadyRef.current ? "Preparing neural audio…" : "Downloading voice model… first time only, please wait",
         );
         const blob = await prepareNeuralAudio(index);
         if (session !== speechSessionRef.current) return;
