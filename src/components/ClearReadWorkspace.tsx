@@ -1011,6 +1011,10 @@ export function ClearReadWorkspace() {
                 {sentences.length ? currentSentence + 1 : 0}/{sentences.length}
               </div>
             </div>
+            <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+              First play downloads the voice once, so it may take a little time. After that, it
+              starts faster.
+            </p>
             <div className="speed-options" aria-label="Read aloud speed">
               {[0.75, 1, 1.25, 1.5].map((speed) => (
                 <button
