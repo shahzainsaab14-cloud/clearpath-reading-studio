@@ -566,7 +566,7 @@ function FormHelp() {
           <dl className="mt-5 space-y-4">
             {guide.fields.map(([word, meaning]) => (
               <div key={word} className="border-b border-border pb-4 last:border-0">
-                <dt className="text-lg font-bold">{word}</dt>
+                <dt className="text-lg font-bold" data-no-translate lang="it">{word}</dt>
                 <dd className="mt-1 text-base leading-7 text-muted-foreground">{meaning}</dd>
               </div>
             ))}
@@ -575,8 +575,8 @@ function FormHelp() {
         <div className="space-y-6">
           <CheckList title="Documents to prepare" items={[...guide.documents]} />
           <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
-            <h2 className="text-2xl font-bold">Copy this sentence</h2>
-            <p className="mt-4 text-lg leading-8" lang="it">{guide.sentence}</p>
+            <h2 className="text-2xl font-bold">Copy this Italian sentence</h2>
+            <p className="mt-4 text-lg leading-8" lang="it" data-no-translate>{guide.sentence}</p>
             <div className="mt-4">
               <CopyButton text={guide.sentence} label="Copy sentence" />
             </div>
@@ -695,7 +695,7 @@ function LanguageHelp() {
             value={text}
             onChange={(event) => setText(event.target.value)}
             rows={9}
-            placeholder="Incolla qui il testo della scuola…"
+            placeholder="Paste school text here…"
             className="mt-2 w-full rounded-lg border border-input bg-background p-4 text-lg leading-8"
           />
           <div className="mt-4 flex flex-wrap items-end gap-3">
@@ -741,9 +741,9 @@ function LanguageHelp() {
             <div className="mt-7 border-t border-border pt-5">
               <h3 className="text-xl font-bold">School words found</h3>
               <ul className="mt-3 space-y-2 text-base leading-7">
-                {foundWords.map(([italian, english, urdu]) => (
+                {foundWords.map(([italian, english]) => (
                   <li key={italian}>
-                    <strong>{italian}</strong> = {target === "ur" ? urdu : english}
+                    <strong data-no-translate lang="it">{italian}</strong> = {english}
                   </li>
                 ))}
               </ul>
@@ -755,11 +755,11 @@ function LanguageHelp() {
       <section className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-7">
         <h2 className="text-2xl font-bold">School-word glossary</h2>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {GLOSSARY.map(([italian, english, urdu]) => (
+          {GLOSSARY.map(([italian, english]) => (
             <div key={italian} className="rounded-lg bg-secondary p-4 text-base leading-7">
-              <strong>{italian}</strong>
+              <strong data-no-translate lang="it">{italian}</strong>
               <br />
-              {english} · <span lang="ur">{urdu}</span>
+              {english}
             </div>
           ))}
         </div>
@@ -911,12 +911,12 @@ function LocalHelp() {
           />
           <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
             <h2 className="flex items-center gap-2 text-2xl font-bold">
-              <BookOpenText aria-hidden="true" /> Questions to copy
+              <BookOpenText aria-hidden="true" /> Italian questions to copy
             </h2>
             <div className="mt-5 space-y-4">
               {questions.map((question) => (
                 <div key={question} className="rounded-lg bg-secondary p-4">
-                  <p className="text-base leading-7" lang="it">{question}</p>
+                  <p className="text-base leading-7" lang="it" data-no-translate>{question}</p>
                   <div className="mt-3">
                     <CopyButton text={question} label="Copy question" />
                   </div>

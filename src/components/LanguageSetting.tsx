@@ -117,6 +117,84 @@ export const LANGUAGES = [
   ["oc", "Occitan"],
   ["mhr", "Марий йылме"],
 ] as const;
+
+// English names + country aliases so typing "Urdu", "Pakistan", "Italian" or
+// "Italy" finds the language, not only its native name (e.g. اردو).
+const ALIASES: Record<string, string> = {
+  en: "english england america usa britain uk", it: "italian italy italia italiano",
+  ur: "urdu pakistan pakistani", es: "spanish spain espana mexico espanol castellano",
+  fr: "french france francais", de: "german germany deutschland deutsch",
+  pt: "portuguese portugal brazil brasil portugues", ar: "arabic arab saudi egypt uae dubai",
+  hi: "hindi india indian", pa: "punjabi panjabi punjab pakistan india",
+  bn: "bengali bangla bangladesh", "zh-CN": "chinese china mandarin simplified",
+  "zh-TW": "chinese taiwan traditional mandarin", ja: "japanese japan nihongo",
+  ko: "korean korea hangul", ru: "russian russia", tr: "turkish turkey turkiye turkce",
+  nl: "dutch netherlands holland nederlands", pl: "polish poland polski",
+  ro: "romanian romania romana", uk: "ukrainian ukraine ukraina",
+  sq: "albanian albania shqip", am: "amharic ethiopia", hy: "armenian armenia",
+  az: "azerbaijani azerbaijan azeri", eu: "basque spain euskara", be: "belarusian belarus",
+  bs: "bosnian bosnia", bg: "bulgarian bulgaria", ca: "catalan catalonia spain catala",
+  ceb: "cebuano philippines", co: "corsican corsica france", hr: "croatian croatia hrvatski",
+  cs: "czech czechia cestina", da: "danish denmark dansk", el: "greek greece ellinika",
+  eo: "esperanto", et: "estonian estonia eesti", fa: "persian farsi iran afghanistan",
+  fi: "finnish finland suomi", fy: "frisian netherlands frysk", gl: "galician spain galego",
+  ka: "georgian georgia", gu: "gujarati gujarat india", ht: "haitian creole haiti",
+  ha: "hausa nigeria niger", haw: "hawaiian hawaii", he: "hebrew israel ivrit",
+  hmn: "hmong", hu: "hungarian hungary magyar", is: "icelandic iceland islenska",
+  ig: "igbo nigeria", id: "indonesian indonesia bahasa", ga: "irish ireland gaeilge",
+  jv: "javanese java indonesia basa", kn: "kannada karnataka india", kk: "kazakh kazakhstan",
+  km: "khmer cambodia", ku: "kurdish kurdistan kurdi", ky: "kyrgyz kyrgyzstan",
+  lo: "lao laos", la: "latin latina", lv: "latvian latvia latviesu",
+  lt: "lithuanian lithuania lietuviu", lb: "luxembourgish luxembourg letzebuergesch",
+  mk: "macedonian macedonia", mg: "malagasy madagascar", ms: "malay malaysia bahasa melayu",
+  ml: "malayalam kerala india", mt: "maltese malta malti", mi: "maori new zealand te reo",
+  mr: "marathi maharashtra india", mn: "mongolian mongolia mongol", my: "burmese myanmar burma",
+  ne: "nepali nepal", no: "norwegian norway norsk", ny: "chichewa malawi nyanja",
+  or: "odia oriya odisha india", ps: "pashto pushto afghanistan pakistan pakhtun",
+  si: "sinhala sri lanka sinhala", sk: "slovak slovakia slovencina", sl: "slovenian slovenia slovenscina",
+  so: "somali somalia soomaali", st: "sesotho lesotho sotho", su: "sundanese sunda indonesia",
+  sw: "swahili kenya tanzania kiswahili", sv: "swedish sweden svenska", tg: "tajik tajikistan",
+  ta: "tamil india sri lanka", te: "telugu india", th: "thai thailand",
+  uz: "uzbek uzbekistan ozbek", vi: "vietnamese vietnam tieng viet", cy: "welsh wales cymraeg",
+  xh: "xhosa south africa isixhosa", yi: "yiddish jewish", yo: "yoruba nigeria",
+  zu: "zulu south africa isizulu", af: "afrikaans south africa", sr: "serbian serbia srpski",
+  sd: "sindhi sindh pakistan india", sm: "samoan samoa gagana", sn: "shona zimbabwe chishona",
+  as: "assamese assam india", dv: "divehi dhivehi maldives", sa: "sanskrit india",
+  bo: "tibetan tibet", ug: "uyghur uighur xinjiang", tt: "tatar tatarstan",
+  tk: "turkmen turkmenistan", rw: "kinyarwanda rwanda", oc: "occitan france",
+  mhr: "mari meadow mari russia",
+};
+const englishNames = (() => {
+  try { return new Intl.DisplayNames(["en"], { type: "language" }); } catch { return null; }
+})();
+export type LanguageOption = { code: string; native: string; english: string; aliases: string; label: string };
+export const LANGUAGE_OPTIONS: LanguageOption[] = LANGUAGES.map(([code, native]) => {
+  let english = native;
+  try { english = englishNames?.of(code) || native; } catch { english = native; }
+  english = english.charAt(0).toUpperCase() + english.slice(1);
+  return {
+    code, native, english, aliases: ALIASES[code] || "",
+    label: english.toLowerCase() === native.toLowerCase() ? english : `${english} — ${native}`,
+  };
+});
+const normalizeSearch = (value: string) =>
+  value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export function searchLanguages(query: string): LanguageOption[] {
+  const q = normalizeSearch(query);
+  if (!q) return LANGUAGE_OPTIONS;
+  const scored = LANGUAGE_OPTIONS.map((option) => {
+    const fields = [option.english, option.native, option.code, option.aliases].map(normalizeSearch);
+    const words = fields.flatMap((f) => f.split(" "));
+    let score = -1;
+    if (fields.some((f) => f === q)) score = 0;
+    else if (words.some((w) => w === q)) score = 1;
+    else if (fields.some((f) => f.startsWith(q)) || words.some((w) => w.startsWith(q))) score = 2;
+    else if (fields.some((f) => f.includes(q))) score = 3;
+    else if (q.split(" ").every((part) => fields.some((f) => f.includes(part)))) score = 4;
+    return { option, score };
+  }).filter((item) => item.score >= 0);
+  return scored.sort((a, b) => a.score - b.score).map((item) => item.option);
+}
 const RTL = new Set(["ur", "ar", "fa", "he", "ps", "sd", "dv", "ug", "yi"]);
 const CORE_KEYS = ["Read","Money Plan","Form Help","Language Help","Grade Plan","Local Help","Reading workspace","Local only · Nothing uploaded","Print / Save PDF","Language","Document","Reading controls","Words","Reading font","Reading aids","Read aloud","Play","Pause","Resume","Loading","Stop"] as const;
 // Built-in core UI for main languages; everything else uses free MyMemory + cache.
@@ -141,7 +219,7 @@ const CORE: Record<string, string[]> = {
   ro:["Citește","Plan de bani","Ajutor formulare","Ajutor limbă","Plan note","Ajutor local","Spațiu de citire","Doar local · Nimic încărcat","Tipărește / Salvează PDF","Limbă","Document","Controale citire","Cuvinte","Font citire","Ajutoare citire","Citește cu voce tare","Redă","Pauză","Continuă","Se încarcă","Oprește"],
   uk:["Читати","Грошовий план","Допомога з формами","Мовна допомога","План оцінок","Місцева допомога","Простір читання","Лише локально · Нічого не завантажено","Друк / Зберегти PDF","Мова","Документ","Керування читанням","Слова","Шрифт читання","Допомога читання","Читати вголос","Грати","Пауза","Продовжити","Завантаження","Стоп"],
 };
-const SKIP = "[data-no-translate],.document-sheet,script,style,select,option,[contenteditable='true']";
+const SKIP = "[data-no-translate],.document-sheet,script,style,[contenteditable='true']";
 const originals = new WeakMap<Text, { source: string; applied: string }>();
 const attrOriginals = new WeakMap<Element, Map<string, { source: string; applied: string }>>();
 const cacheKey = "clearread-ui-translations-v1";
@@ -176,7 +254,17 @@ export function LanguageSetting() {
     try { return localStorage.getItem("clearread-language") || "en"; } catch { return "en"; }
   });
   const [busy, setBusy] = useState(false);
+  const current = LANGUAGE_OPTIONS.find((o) => o.code === lang) || LANGUAGE_OPTIONS[0];
+  const [query, setQuery] = useState(current.label);
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
   const runRef = useRef(0);
+  const results = searchLanguages(open && query !== current.label ? query : "");
+  const choose = (option: LanguageOption) => {
+    setLang(option.code);
+    setQuery(option.label);
+    setOpen(false);
+  };
 
   useEffect(() => {
     try { localStorage.setItem("clearread-language", lang); } catch { /* ignore */ }
@@ -266,25 +354,54 @@ export function LanguageSetting() {
   }, [lang]);
 
   return (
-    <label data-no-translate className="flex shrink-0 items-center gap-1.5 text-xs font-semibold" title="Language">
+    <div data-no-translate className="relative flex shrink-0 items-center gap-1.5 text-xs font-semibold" title="Language">
       <Globe2 size={16} aria-hidden="true" />
       <span className="hidden lg:inline">Language</span>
       <input
         aria-label="Language"
-        list="clearread-languages"
-        defaultValue={LANGUAGES.find(([code]) => code === lang)?.[1] || "English"}
-        key={lang}
-        placeholder="Search language…"
-        onChange={(e) => {
-          const found = LANGUAGES.find(([, label]) => label.toLowerCase() === e.target.value.trim().toLowerCase());
-          if (found) setLang(found[0]);
+        role="combobox"
+        aria-expanded={open}
+        aria-controls="clearread-language-list"
+        aria-activedescendant={open && results[highlight] ? `clearread-lang-${results[highlight].code}` : undefined}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        value={query}
+        placeholder="Urdu, Italian, Pakistan…"
+        onFocus={(e) => { setOpen(true); setHighlight(0); e.target.select(); }}
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); setHighlight(0); }}
+        onBlur={() => window.setTimeout(() => { setOpen(false); setQuery(current.label); }, 180)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHighlight((h) => Math.min(h + 1, Math.max(results.length - 1, 0))); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)); }
+          else if (e.key === "Enter") { e.preventDefault(); const pick = results[highlight] || results[0]; if (pick) choose(pick); }
+          else if (e.key === "Escape") { setOpen(false); setQuery(current.label); }
         }}
-        className="h-9 w-[118px] rounded-md border border-input bg-card px-2 text-xs font-semibold text-foreground sm:w-[150px]"
+        className="h-9 w-[132px] rounded-md border border-input bg-card px-2 text-xs font-semibold text-foreground sm:w-[180px]"
       />
-      <datalist id="clearread-languages">
-        {LANGUAGES.map(([code, label]) => <option key={code} value={label} />)}
-      </datalist>
+      {open && (
+        <ul
+          id="clearread-language-list"
+          role="listbox"
+          className="absolute end-0 top-full z-50 mt-1 max-h-80 w-72 max-w-[86vw] overflow-y-auto rounded-lg border border-border bg-card p-1 text-start shadow-xl"
+        >
+          {results.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">No language found. Try Urdu or Italian.</li>}
+          {results.map((option, index) => (
+            <li key={option.code} id={`clearread-lang-${option.code}`} role="option" aria-selected={option.code === lang}>
+              <button
+                type="button"
+                onPointerDown={(e) => { e.preventDefault(); choose(option); }}
+                onMouseEnter={() => setHighlight(index)}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-start text-sm ${index === highlight ? "bg-secondary" : ""} ${option.code === lang ? "font-bold" : "font-medium"}`}
+              >
+                <span>{option.english}</span>
+                <span className="text-muted-foreground">{option.native}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {busy && <LoaderCircle size={14} className="animate-spin" aria-label="Translating" />}
-    </label>
+    </div>
   );
 }
