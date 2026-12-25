@@ -278,7 +278,7 @@ export function LanguageSetting() {
     const apply = async () => {
       if (run !== runRef.current) return;
       const cache = loadCache();
-      type Job = { get: () => string; set: (v: string) => void; source: string };
+      type Job = { get: () => string; set: (v: string) => void; source: string; captured: string };
       const jobs: Job[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let node: Node | null;
@@ -292,6 +292,7 @@ export function LanguageSetting() {
         if (!translatable(source.trim())) continue;
         jobs.push({
           source,
+          captured: current,
           get: () => textNode.nodeValue || "",
           set: (v) => {
             const lead = source.match(/^\s*/)?.[0] || "";
@@ -314,6 +315,7 @@ export function LanguageSetting() {
           if (!translatable(source.trim())) continue;
           jobs.push({
             source,
+            captured: current,
             get: () => el.getAttribute(attr) || "",
             set: (v) => { map!.set(attr, { source, applied: v }); if (el.getAttribute(attr) !== v) el.setAttribute(attr, v); },
           });
@@ -322,7 +324,7 @@ export function LanguageSetting() {
 
       if (lang === "en") {
         applying = true;
-        jobs.forEach((j) => j.set(j.source.trim()));
+        jobs.forEach((j) => { if (j.get() === j.captured) j.set(j.source.trim()); });
         applying = false;
         return;
       }
@@ -339,7 +341,7 @@ export function LanguageSetting() {
       if (run !== runRef.current) return;
       try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* cache full: ignore */ }
       applying = true;
-      jobs.forEach((j) => j.set(results.get(j.source.trim()) || j.source.trim()));
+      jobs.forEach((j) => { if (j.get() === j.captured) j.set(results.get(j.source.trim()) || j.source.trim()); });
       applying = false;
       setBusy(false);
     };

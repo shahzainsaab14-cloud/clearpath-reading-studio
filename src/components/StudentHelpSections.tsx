@@ -694,6 +694,13 @@ function FormHelp() {
   }, [country, manual]);
 
   const countryName = COUNTRIES.find((c) => c.code === country)?.name || country;
+  // Localized directly from the selected country + site language, and rendered
+  // data-no-translate below, so it can never be a stale machine translation
+  // of the previous country (e.g. Pakistan after manually choosing Italy).
+  let countryLabel = countryName;
+  try {
+    countryLabel = new Intl.DisplayNames([siteLang], { type: "region" }).of(country) || countryName;
+  } catch { /* keep English country name */ }
   const guides = country === "IT" ? ITALY_GUIDES : genericGuides(country);
   const guide = guides[formType];
   const [countryQuery, setCountryQuery] = useState("");
@@ -709,7 +716,8 @@ function FormHelp() {
     >
       <div className="flex flex-wrap items-end gap-4">
         <label className="block w-full max-w-xl text-base font-semibold">
-          Country
+          Country{" "}
+          <span data-no-translate>— {countryLabel}</span>
           <input
             value={countryQuery}
             onChange={(event) => {
@@ -719,7 +727,7 @@ function FormHelp() {
               );
               if (exact) { setCountry(exact.code); setManual(true); }
             }}
-            placeholder={`Search country… now: ${countryName}`}
+            placeholder="Search country…"
             aria-label="Search country"
             className="mt-2 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg"
           />
@@ -757,7 +765,7 @@ function FormHelp() {
         </div>
       )}
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
-        Showing form help for <strong data-no-translate>{countryName}</strong>.{" "}
+        Showing form help for <strong data-no-translate>{countryLabel}</strong>.{" "}
         {country === "IT"
           ? "Italian words like codice fiscale appear only because Italy is selected."
           : "Italy-only words and documents are hidden. This is a general checklist, not legal advice — the school office decides what it really needs."}
