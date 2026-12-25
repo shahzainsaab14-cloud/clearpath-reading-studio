@@ -50,6 +50,7 @@ import {
   StudentHelpSection,
   type StudentSection,
 } from "@/components/StudentHelpSections";
+import { LanguageSetting } from "@/components/LanguageSetting";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -748,6 +749,7 @@ export function ClearReadWorkspace() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+            <LanguageSetting />
             <div className="hidden items-center gap-2 text-[11px] font-medium text-muted-foreground md:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Local only · Nothing uploaded
@@ -1088,7 +1090,7 @@ export function ClearReadWorkspace() {
             <div className="document-toolbar print:hidden">
               <div className="min-w-0">
                 <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-primary">Now reading</p>
-                <h1 className="document-title">{documentData.title}</h1>
+                <h1 className="document-title" data-no-translate>{documentData.title}</h1>
               </div>
               <div className="view-toggle shrink-0" aria-label="Document view">
                 <button
@@ -1110,7 +1112,7 @@ export function ClearReadWorkspace() {
               </div>
             </div>
 
-            <article className="document-sheet">
+            <article className="document-sheet" data-no-translate>
               <header className="sheet-meta">
                 <span>{documentData.source}</span>
                 <span>{viewMode === "adaptive" ? "Adapted for comfortable reading" : "Original formatting"}</span>

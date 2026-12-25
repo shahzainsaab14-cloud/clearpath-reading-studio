@@ -732,6 +732,7 @@ function LanguageHelp() {
             className="mt-4 min-h-40 whitespace-pre-wrap text-lg leading-9"
             lang={target}
             dir={target === "ur" ? "rtl" : "ltr"}
+            {...(result ? { "data-no-translate": true } : {})}
           >
             {result || "Your translation will appear here."}
           </p>

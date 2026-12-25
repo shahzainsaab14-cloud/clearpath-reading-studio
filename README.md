@@ -85,3 +85,8 @@ npm run dev
 ## AI Disclosure
 
 AI tools were used and are disclosed here. Lovable was used to scaffold and iterate on the original React interface and client-side modules from structured prompts. Pulsar / Muse assistance was used to implement and verify later authorised changes, including the student-help top-bar expansion. SHAHZAIN directed the project, chose the sections, tested the result and made product decisions. ClearRead itself is not an AI summariser; reading documents are processed locally in the browser, and Language Help uses the disclosed MyMemory translation API only when the user presses Translate.
+
+
+## Site-wide language
+
+Use the Language selector in the header (113 searchable languages). Core UI strings are built in for main languages; remaining interface text is translated with the free, no-key MyMemory API and cached in the browser, with English fallback. Urdu/Arabic/Persian/Hebrew/Pashto use right-to-left layout. Your document text is not sent for UI translation.
