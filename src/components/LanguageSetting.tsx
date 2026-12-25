@@ -269,6 +269,7 @@ export function LanguageSetting() {
   useEffect(() => {
     try { localStorage.setItem("clearread-language", lang); } catch { /* ignore */ }
     document.documentElement.lang = lang;
+    window.dispatchEvent(new CustomEvent("clearread-language", { detail: lang }));
     document.documentElement.dir = RTL.has(lang) ? "rtl" : "ltr";
     const run = ++runRef.current;
     let applying = false;

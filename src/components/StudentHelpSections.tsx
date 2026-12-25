@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { LANGUAGE_OPTIONS } from "./LanguageSetting";
 import {
   BookOpenText,
   Calculator,
@@ -611,6 +612,22 @@ const GLOSSARY: Array<[string, string, string]> = [
   ["trasporto", "transport", "ٹرانسپورٹ"],
 ];
 
+
+const RTL_LANGS = new Set(["ur", "ar", "fa", "he", "ps", "sd", "dv", "ug", "yi"]);
+function useSiteLanguage() {
+  const [siteLang, setSiteLang] = useState(() => {
+    try { return localStorage.getItem("clearread-language") || "en"; } catch { return "en"; }
+  });
+  useEffect(() => {
+    const onChange = (event: Event) => setSiteLang((event as CustomEvent<string>).detail || "en");
+    const onStorage = () => { try { setSiteLang(localStorage.getItem("clearread-language") || "en"); } catch { /* ignore */ } };
+    window.addEventListener("clearread-language", onChange);
+    window.addEventListener("storage", onStorage);
+    return () => { window.removeEventListener("clearread-language", onChange); window.removeEventListener("storage", onStorage); };
+  }, []);
+  return siteLang;
+}
+
 function splitForTranslation(text: string) {
   const parts = text.match(/[^.!?\n]+[.!?]?|\n+/g) ?? [text];
   const chunks: string[] = [];
@@ -632,8 +649,41 @@ function splitForTranslation(text: string) {
 }
 
 function LanguageHelp() {
+  const siteLang = useSiteLanguage();
   const [text, setText] = useState("");
-  const [target, setTarget] = useState<"en" | "ur">("en");
+  const [target, setTarget] = useState<string>(siteLang);
+  const [glossaryMeanings, setGlossaryMeanings] = useState<Record<string, string>>({});
+  useEffect(() => { setTarget(siteLang); }, [siteLang]);
+  useEffect(() => {
+    let cancelled = false;
+    if (siteLang === "en") { setGlossaryMeanings({}); return; }
+    const cacheKey = "clearread-ui-translations-v1";
+    let cache: Record<string, string> = {};
+    try { cache = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch { cache = {}; }
+    const meanings = [...new Set(GLOSSARY.map(([, english]) => english))];
+    const out: Record<string, string> = {};
+    meanings.forEach((m) => { if (cache[`${siteLang}|${m}`]) out[m] = cache[`${siteLang}|${m}`]; });
+    setGlossaryMeanings({ ...out });
+    const missing = meanings.filter((m) => !out[m]);
+    let index = 0;
+    void Promise.all(Array.from({ length: 4 }, async () => {
+      while (index < missing.length && !cancelled) {
+        const meaning = missing[index++];
+        try {
+          const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(meaning)}&langpair=en|${encodeURIComponent(siteLang)}`);
+          const d = await r.json();
+          const translated = d?.responseData?.translatedText;
+          if (typeof translated === "string" && translated.trim() && !/INVALID|MYMEMORY WARNING/i.test(translated)) {
+            out[meaning] = translated.trim();
+            cache[`${siteLang}|${meaning}`] = out[meaning];
+            if (!cancelled) setGlossaryMeanings({ ...out });
+          }
+        } catch { /* English fallback */ }
+      }
+    })).then(() => { try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* ignore */ } });
+    return () => { cancelled = true; };
+  }, [siteLang]);
+  const meaningFor = (english: string) => (siteLang === "en" ? english : glossaryMeanings[english] || english);
   const [result, setResult] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
@@ -683,7 +733,7 @@ function LanguageHelp() {
     <SectionShell
       icon={<Languages size={28} aria-hidden="true" />}
       title="Language Help"
-      intro="Paste Italian school text and make it simple English or Urdu. Translation uses the free MyMemory API only when you press Translate."
+      intro="Paste Italian school text and translate it into your selected language. Translation uses the free MyMemory API only when you press Translate."
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
@@ -702,12 +752,15 @@ function LanguageHelp() {
             <label className="text-base font-semibold">
               Translate to
               <select
+                data-no-translate
+                aria-label="Translate to language"
                 value={target}
-                onChange={(event) => setTarget(event.target.value as "en" | "ur")}
-                className="mt-2 block min-h-12 rounded-lg border border-input bg-background px-3 text-lg"
+                onChange={(event) => setTarget(event.target.value)}
+                className="mt-2 block min-h-12 max-w-full rounded-lg border border-input bg-background px-3 text-lg"
               >
-                <option value="en">Simple English</option>
-                <option value="ur">Urdu</option>
+                {LANGUAGE_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>{option.label}</option>
+                ))}
               </select>
             </label>
             <button
@@ -731,7 +784,7 @@ function LanguageHelp() {
           <p
             className="mt-4 min-h-40 whitespace-pre-wrap text-lg leading-9"
             lang={target}
-            dir={target === "ur" ? "rtl" : "ltr"}
+            dir={RTL_LANGS.has(target) ? "rtl" : "ltr"}
             {...(result ? { "data-no-translate": true } : {})}
           >
             {result || "Your translation will appear here."}
@@ -743,7 +796,7 @@ function LanguageHelp() {
               <ul className="mt-3 space-y-2 text-base leading-7">
                 {foundWords.map(([italian, english]) => (
                   <li key={italian}>
-                    <strong data-no-translate lang="it">{italian}</strong> = {english}
+                    <strong data-no-translate lang="it">{italian}</strong> = <span data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{meaningFor(english)}</span>
                   </li>
                 ))}
               </ul>
@@ -759,7 +812,7 @@ function LanguageHelp() {
             <div key={italian} className="rounded-lg bg-secondary p-4 text-base leading-7">
               <strong data-no-translate lang="it">{italian}</strong>
               <br />
-              {english}
+              <span data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{meaningFor(english)}</span>
             </div>
           ))}
         </div>
