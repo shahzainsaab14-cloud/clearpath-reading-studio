@@ -157,6 +157,120 @@ textarea:focus-visible,
   color: var(--primary-foreground);
 }
 
+.clearread-hero {
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, var(--soft-accent), var(--card) 62%);
+}
+
+.clearread-hero-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 26px 24px;
+}
+
+.clearread-hero-copy {
+  max-width: 860px;
+  min-width: 0;
+}
+
+.clearread-hero-eyebrow {
+  margin: 0 0 6px;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.clearread-hero-title {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 850;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.clearread-hero-text {
+  max-width: 760px;
+  margin: 10px 0 0;
+  color: var(--muted-foreground);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.clearread-hero-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 210px;
+}
+
+.clearread-hero-cta {
+  min-height: 52px;
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  background: var(--card);
+  padding: 12px 24px;
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 850;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.clearread-hero-cta:hover {
+  background: var(--soft-accent);
+}
+
+.clearread-hero-cta-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.clearread-hero-cta-primary:hover {
+  background: var(--primary);
+  filter: brightness(1.08);
+}
+
+#student-sections,
+#reading-workspace {
+  scroll-margin-top: 132px;
+}
+
+@media (max-width: 760px) {
+  .clearread-hero-inner {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px 16px;
+  }
+
+  .clearread-hero-title {
+    font-size: 30px;
+  }
+
+  .clearread-hero-text {
+    font-size: 15px;
+  }
+
+  .clearread-hero-actions {
+    flex-direction: row;
+    min-width: 0;
+  }
+
+  .clearread-hero-cta {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 12px;
+    white-space: normal;
+  }
+}
+
 .brand-mark {
   display: grid;
   width: 31px;

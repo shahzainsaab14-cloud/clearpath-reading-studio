@@ -767,7 +767,58 @@ export function ClearReadWorkspace() {
         </div>
       </header>
 
-      <nav className="student-topbar print:hidden" aria-label="ClearRead student sections">
+      <section className="clearread-hero print:hidden" aria-label="What ClearRead does">
+        <div className="clearread-hero-inner">
+          <div className="clearread-hero-copy">
+            <p className="clearread-hero-eyebrow">For students and families</p>
+            <h1 className="clearread-hero-title">School documents, made clear.</h1>
+            <p className="clearread-hero-text">
+              ClearRead helps students read dense school documents in a calm, clear page. It also
+              helps plan education money with GradBuddy, understand forms and language, check
+              grades, and find local help — in 113 languages.
+            </p>
+          </div>
+          <div className="clearread-hero-actions">
+            <button
+              type="button"
+              className="clearread-hero-cta clearread-hero-cta-primary"
+              onClick={() => {
+                setStudentSection("read");
+                setControlsOpen(false);
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById("reading-workspace")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                );
+              }}
+            >
+              Start reading
+            </button>
+            <button
+              type="button"
+              className="clearread-hero-cta"
+              onClick={() => {
+                stopSpeech();
+                setStudentSection("money");
+                setControlsOpen(false);
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById("student-sections")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                );
+              }}
+            >
+              Plan my money
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <nav
+        id="student-sections"
+        className="student-topbar print:hidden"
+        aria-label="ClearRead student sections"
+      >
         <div className="student-topbar-inner">
           {STUDENT_SECTIONS.map((section) => (
             <button
@@ -829,7 +880,7 @@ export function ClearReadWorkspace() {
         />
       )}
 
-      <main className="workspace">
+      <main id="reading-workspace" className="workspace">
         <aside
           id="reading-controls"
           className={`control-rail print:hidden ${controlsOpen ? "is-open" : ""}`}

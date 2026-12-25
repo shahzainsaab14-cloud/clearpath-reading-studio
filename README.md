@@ -2,7 +2,7 @@
 
 **Division: Middle/High School Division**
 
-ClearRead turns dense PDFs and pasted text into calm, readable pages directly in the browser, then helps students with the next school-life problems around those documents: money, forms, language, grades and local help.
+ClearRead turns dense PDFs and pasted text into calm, readable pages directly in the browser, then helps students with the next school-life problems around those documents: money, forms, language, grades and local help. The home hero says this in two simple lines, with **Start reading** and **Plan my money** calls to action, so a first-time visitor knows what the app does immediately.
 
 - Live demo: https://clearpath-reading-studio.vercel.app/
 - Source code: https://github.com/shahzainsaab14-cloud/clearpath-reading-studio
