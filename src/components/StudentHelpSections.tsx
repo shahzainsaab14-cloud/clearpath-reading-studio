@@ -666,48 +666,124 @@ function genericGuides(countryCode: string): Record<"school" | "grant" | "absenc
   };
 }
 
-function FormHelp() {
-  const siteLang = useSiteLanguage();
-  const [formType, setFormType] = useState<"school" | "grant" | "absence">("school");
-  const [manual, setManual] = useState(() => {
-    try { return localStorage.getItem("clearread-form-country-manual") === "1"; } catch { return false; }
-  });
-  const [country, setCountry] = useState(() => {
+// Shared country for Form Help and Language Help. A country picked by hand
+// sticks only for the site language it was picked in: switching the site
+// language (for example to Punjabi) follows that language's country again
+// (Pakistan), so Italy-only words never stay stuck on screen.
+function useSharedCountry(siteLang: string) {
+  const [manualLang, setManualLang] = useState(() => {
     try {
-      const saved = localStorage.getItem("clearread-form-country");
-      if (saved && COUNTRY_CODES.includes(saved)) return saved;
+      const saved = localStorage.getItem("clearread-form-country-manual-lang");
+      if (saved !== null) return saved;
+      return localStorage.getItem("clearread-form-country-manual") === "1" ? "__legacy__" : "";
+    } catch { return ""; }
+  });
+  const [country, setCountryState] = useState(() => {
+    try {
       const lang = localStorage.getItem("clearread-language") || "en";
-      return LANG_TO_COUNTRY[lang] || "IT";
+      const manual = localStorage.getItem("clearread-form-country-manual-lang");
+      const saved = localStorage.getItem("clearread-form-country");
+      if (manual === lang && saved && COUNTRY_CODES.includes(saved)) return saved;
+      return LANG_TO_COUNTRY[lang] || (saved && COUNTRY_CODES.includes(saved) ? saved : "IT");
     } catch { return "IT"; }
   });
-  // Follow the site language's country until the user picks a country by hand.
   useEffect(() => {
-    if (manual) return;
+    if (manualLang === siteLang) return;
     const mapped = LANG_TO_COUNTRY[siteLang];
-    if (mapped) setCountry(mapped);
-  }, [siteLang, manual]);
+    if (mapped) setCountryState(mapped);
+  }, [siteLang, manualLang]);
   useEffect(() => {
     try {
       localStorage.setItem("clearread-form-country", country);
-      localStorage.setItem("clearread-form-country-manual", manual ? "1" : "0");
+      localStorage.setItem("clearread-form-country-manual", manualLang === siteLang ? "1" : "0");
+      localStorage.setItem("clearread-form-country-manual-lang", manualLang);
     } catch { /* ignore */ }
-  }, [country, manual]);
+  }, [country, manualLang, siteLang]);
+  useEffect(() => {
+    const onCountry = (event: Event) => {
+      const detail = (event as CustomEvent<{ country: string; manualLang: string }>).detail;
+      if (!detail || !COUNTRY_CODES.includes(detail.country)) return;
+      setCountryState(detail.country);
+      setManualLang(detail.manualLang);
+    };
+    window.addEventListener("clearread-form-country", onCountry);
+    return () => window.removeEventListener("clearread-form-country", onCountry);
+  }, []);
+  const pickCountry = (code: string) => {
+    setCountryState(code);
+    setManualLang(siteLang);
+    window.dispatchEvent(new CustomEvent("clearread-form-country", { detail: { country: code, manualLang: siteLang } }));
+  };
+  const followLanguageCountry = () => {
+    setManualLang("");
+    const mapped = LANG_TO_COUNTRY[siteLang];
+    if (mapped) {
+      setCountryState(mapped);
+      window.dispatchEvent(new CustomEvent("clearread-form-country", { detail: { country: mapped, manualLang: "" } }));
+    }
+  };
+  return { country, isManual: manualLang === siteLang, pickCountry, followLanguageCountry };
+}
 
-  const countryName = COUNTRIES.find((c) => c.code === country)?.name || country;
-  // Localized directly from the selected country + site language, and rendered
-  // data-no-translate below, so it can never be a stale machine translation
-  // of the previous country (e.g. Pakistan after manually choosing Italy).
-  let countryLabel = countryName;
+function countryLabelFor(country: string, siteLang: string) {
+  const english = COUNTRIES.find((c) => c.code === country)?.name || country;
   try {
-    countryLabel = new Intl.DisplayNames([siteLang], { type: "region" }).of(country) || countryName;
-  } catch { /* keep English country name */ }
+    return new Intl.DisplayNames([siteLang], { type: "region" }).of(country) || english;
+  } catch { return english; }
+}
+
+function CountryPicker({ country, siteLang, onPick }: { country: string; siteLang: string; onPick: (code: string) => void }) {
+  const [query, setQuery] = useState("");
+  const matches = COUNTRIES.filter((c) =>
+    c.name.toLowerCase().includes(query.trim().toLowerCase()),
+  ).slice(0, 8);
+  return (
+    <div>
+      <label className="block w-full max-w-xl text-base font-semibold">
+        Country{" "}
+        <span data-no-translate>— {countryLabelFor(country, siteLang)}</span>
+        <input
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            const exact = COUNTRIES.find(
+              (c) => c.name.toLowerCase() === event.target.value.trim().toLowerCase(),
+            );
+            if (exact) onPick(exact.code);
+          }}
+          placeholder="Search country…"
+          aria-label="Search country"
+          className="mt-2 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg"
+        />
+      </label>
+      {query.trim() && (
+        <div className="mt-3 flex max-w-xl flex-wrap gap-2" data-no-translate>
+          {matches.length === 0 && (
+            <p className="text-base text-muted-foreground">No country found. Try Pakistan, Italy or Spain.</p>
+          )}
+          {matches.map((c) => (
+            <button
+              key={c.code}
+              type="button"
+              onClick={() => { onPick(c.code); setQuery(""); }}
+              className={`min-h-11 rounded-lg border px-4 text-base font-semibold ${c.code === country ? "border-primary bg-accent" : "border-input bg-card"}`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FormHelp() {
+  const siteLang = useSiteLanguage();
+  const [formType, setFormType] = useState<"school" | "grant" | "absence">("school");
+  const { country, isManual: manual, pickCountry, followLanguageCountry } = useSharedCountry(siteLang);
+  const countryLabel = countryLabelFor(country, siteLang);
   const guides = country === "IT" ? ITALY_GUIDES : genericGuides(country);
   const guide = guides[formType];
-  const [countryQuery, setCountryQuery] = useState("");
-  const countryMatches = COUNTRIES.filter((c) =>
-    c.name.toLowerCase().includes(countryQuery.trim().toLowerCase()),
-  ).slice(0, 8);
-
   return (
     <SectionShell
       icon={<FileCheck2 size={28} aria-hidden="true" />}
@@ -715,23 +791,7 @@ function FormHelp() {
       intro="Understand school forms step by step. Choose your country first, so you only see fields and documents for that country, then prepare documents and copy a simple sentence to ask for help."
     >
       <div className="flex flex-wrap items-end gap-4">
-        <label className="block w-full max-w-xl text-base font-semibold">
-          Country{" "}
-          <span data-no-translate>— {countryLabel}</span>
-          <input
-            value={countryQuery}
-            onChange={(event) => {
-              setCountryQuery(event.target.value);
-              const exact = COUNTRIES.find(
-                (c) => c.name.toLowerCase() === event.target.value.trim().toLowerCase(),
-              );
-              if (exact) { setCountry(exact.code); setManual(true); }
-            }}
-            placeholder="Search country…"
-            aria-label="Search country"
-            className="mt-2 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg"
-          />
-        </label>
+        <CountryPicker country={country} siteLang={siteLang} onPick={pickCountry} />
         <label className="block w-full max-w-xl text-base font-semibold">
           Form type
           <select
@@ -747,23 +807,6 @@ function FormHelp() {
           </select>
         </label>
       </div>
-      {countryQuery.trim() && (
-        <div className="mt-3 flex max-w-xl flex-wrap gap-2" data-no-translate>
-          {countryMatches.length === 0 && (
-            <p className="text-base text-muted-foreground">No country found. Try Pakistan, Italy or Spain.</p>
-          )}
-          {countryMatches.map((c) => (
-            <button
-              key={c.code}
-              type="button"
-              onClick={() => { setCountry(c.code); setManual(true); setCountryQuery(""); }}
-              className={`min-h-11 rounded-lg border px-4 text-base font-semibold ${c.code === country ? "border-primary bg-accent" : "border-input bg-card"}`}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-      )}
       <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
         Showing form help for <strong data-no-translate>{countryLabel}</strong>.{" "}
         {country === "IT"
@@ -775,11 +818,7 @@ function FormHelp() {
             <button
               type="button"
               className="font-bold text-primary underline"
-              onClick={() => {
-                setManual(false);
-                const mapped = LANG_TO_COUNTRY[siteLang];
-                if (mapped) setCountry(mapped);
-              }}
+              onClick={followLanguageCountry}
             >
               Follow my language country again
             </button>
@@ -832,24 +871,51 @@ function FormHelp() {
   );
 }
 
-const GLOSSARY: Array<[string, string, string]> = [
-  ["circolare", "school notice", "اسکول کا نوٹس"],
-  ["scadenza", "deadline", "آخری تاریخ"],
-  ["compiti", "homework", "گھر کا کام"],
-  ["verifica", "test", "ٹیسٹ"],
-  ["interrogazione", "oral test / teacher questions", "زبانی ٹیسٹ"],
-  ["pagella", "report card", "رزلٹ کارڈ"],
-  ["iscrizione", "enrolment", "داخلہ"],
-  ["segreteria", "school office", "اسکول آفس"],
-  ["genitori", "parents", "والدین"],
-  ["assenza", "absence", "غیر حاضری"],
-  ["giustificazione", "absence excuse note", "غیر حاضری کی وضاحت"],
-  ["borsa di studio", "scholarship", "اسکالرشپ"],
-  ["libri di testo", "school textbooks", "درسی کتابیں"],
-  ["mensa", "school canteen / meals", "اسکول کھانا"],
-  ["trasporto", "transport", "ٹرانسپورٹ"],
+// School-word glossary: the SOURCE words follow the selected country, so a
+// Punjabi/Pakistan user sees Urdu school words, not Italian ones. Italian
+// words appear only when Italy is the selected country. The meaning is shown
+// in the selected site language (English when source and site language match).
+const COUNTRY_SOURCE_LANG: Record<string, string> = {
+  IT: "it", PK: "ur", IN: "hi", ES: "es", FR: "fr", DE: "de", PT: "pt",
+  BD: "bn", TR: "tr", UA: "uk", RO: "ro", PL: "pl", EG: "ar", SA: "ar",
+  AE: "ar", QA: "ar", KW: "ar", IQ: "ar", MA: "ar", DZ: "ar", TN: "ar",
+};
+
+// [English meaning, simple English definition]
+const GLOSSARY_CONCEPTS: Array<[string, string]> = [
+  ["school notice", "A message from the school."],
+  ["deadline", "The last day to send something."],
+  ["homework", "School work to do at home."],
+  ["test", "Questions to check what you learned."],
+  ["oral test / teacher questions", "The teacher asks questions and you answer by speaking."],
+  ["report card", "A paper or page with your school grades."],
+  ["enrolment", "Signing up for the school."],
+  ["school office", "The office that helps with school papers."],
+  ["parents", "Mother, father or guardian."],
+  ["absence", "A day not at school."],
+  ["absence excuse note", "A note that explains why you were not at school."],
+  ["scholarship", "Free money to help pay for school."],
+  ["school textbooks", "Books used for school lessons."],
+  ["school canteen / meals", "Food at school."],
+  ["transport", "Bus, train or other travel to school."],
 ];
 
+// Source words per language, in the same order as GLOSSARY_CONCEPTS.
+const GLOSSARY_WORDS: Record<string, string[]> = {
+  it: ["circolare", "scadenza", "compiti", "verifica", "interrogazione", "pagella", "iscrizione", "segreteria", "genitori", "assenza", "giustificazione", "borsa di studio", "libri di testo", "mensa", "trasporto"],
+  ur: ["اسکول کا نوٹس", "آخری تاریخ", "گھر کا کام", "ٹیسٹ", "زبانی ٹیسٹ", "رزلٹ کارڈ", "داخلہ", "اسکول آفس", "والدین", "غیر حاضری", "غیر حاضری کی وضاحت", "اسکالرشپ", "درسی کتابیں", "اسکول کھانا", "ٹرانسپورٹ"],
+  hi: ["विद्यालय सूचना", "अंतिम तिथि", "गृहकार्य", "परीक्षा", "मौखिक परीक्षा", "रिपोर्ट कार्ड", "दाखिला", "विद्यालय कार्यालय", "अभिभावक", "अनुपस्थिति", "अनुपस्थिति पत्र", "छात्रवृत्ति", "पाठ्यपुस्तकें", "विद्यालय कैंटीन", "परिवहन"],
+  es: ["aviso escolar", "fecha límite", "tarea", "examen", "examen oral", "boletín de notas", "matrícula", "secretaría", "padres", "ausencia", "justificante de ausencia", "beca", "libros de texto", "comedor escolar", "transporte"],
+  fr: ["avis de l'école", "date limite", "devoirs", "contrôle", "interrogation orale", "bulletin de notes", "inscription", "secrétariat", "parents", "absence", "justificatif d'absence", "bourse", "manuels scolaires", "cantine", "transport"],
+  de: ["Schulmitteilung", "Frist", "Hausaufgaben", "Klassenarbeit", "mündliche Prüfung", "Zeugnis", "Anmeldung", "Schulbüro", "Eltern", "Abwesenheit", "Entschuldigung", "Stipendium", "Schulbücher", "Schulkantine", "Transport"],
+  pt: ["aviso da escola", "prazo", "trabalho de casa", "teste", "prova oral", "boletim de notas", "matrícula", "secretaria", "pais", "falta", "justificativa de falta", "bolsa de estudo", "livros escolares", "cantina", "transporte"],
+  bn: ["স্কুলের নোটিশ", "শেষ তারিখ", "বাড়ির কাজ", "পরীক্ষা", "মৌখিক পরীক্ষা", "রিপোর্ট কার্ড", "ভর্তি", "স্কুল অফিস", "অভিভাবক", "অনুপস্থিতি", "অনুপস্থিতির আবেদন", "বৃত্তি", "পাঠ্যবই", "স্কুল ক্যান্টিন", "পরিবহন"],
+  tr: ["okul duyurusu", "son tarih", "ödev", "sınav", "sözlü sınav", "karne", "kayıt", "okul ofisi", "veliler", "devamsızlık", "devamsızlık dilekçesi", "burs", "ders kitapları", "okul kantini", "ulaşım"],
+  uk: ["шкільне повідомлення", "крайній термін", "домашнє завдання", "контрольна робота", "усне опитування", "табель", "зарахування", "шкільний офіс", "батьки", "відсутність", "пояснювальна записка", "стипендія", "підручники", "шкільна їдальня", "транспорт"],
+  ro: ["anunț școlar", "termen limită", "temă pentru acasă", "test", "ascultare orală", "carnet de note", "înscriere", "secretariat", "părinți", "absență", "motivare a absenței", "bursă", "manuale școlare", "cantină", "transport"],
+  pl: ["ogłoszenie szkolne", "termin", "praca domowa", "sprawdzian", "odpowiedź ustna", "świadectwo", "zapis do szkoły", "sekretariat", "rodzice", "nieobecność", "usprawiedliwienie", "stypendium", "podręczniki", "stołówka szkolna", "transport"],
+  ar: ["إشعار مدرسي", "الموعد النهائي", "الواجب المنزلي", "اختبار", "اختبار شفهي", "كشف الدرجات", "التسجيل", "مكتب المدرسة", "أولياء الأمور", "الغياب", "عذر الغياب", "منحة دراسية", "الكتب المدرسية", "مقصف المدرسة", "النقل"],
+};
 
 const RTL_LANGS = new Set(["ur", "ar", "fa", "he", "ps", "sd", "dv", "ug", "yi"]);
 function useSiteLanguage() {
@@ -888,19 +954,35 @@ function splitForTranslation(text: string) {
 
 function LanguageHelp() {
   const siteLang = useSiteLanguage();
+  const { country, pickCountry } = useSharedCountry(siteLang);
+  const sourceLang = COUNTRY_SOURCE_LANG[country] || "en";
   const [text, setText] = useState("");
+  const [source, setSource] = useState<string>(sourceLang);
   const [target, setTarget] = useState<string>(siteLang);
   const [glossaryMeanings, setGlossaryMeanings] = useState<Record<string, string>>({});
+  // Translator defaults: from the selected country's language, to the
+  // selected site language. Both selectors offer all languages.
+  useEffect(() => { setSource(sourceLang); }, [sourceLang]);
   useEffect(() => { setTarget(siteLang); }, [siteLang]);
+
+  const glossary = GLOSSARY_CONCEPTS.map(([english, definition], index) => ({
+    word: GLOSSARY_WORDS[sourceLang]?.[index] || english,
+    english,
+    definition,
+  }));
+  // Meaning language: the site language, unless it is the same as the
+  // source language — then English helps instead of repeating the word.
+  const meaningLang = sourceLang === siteLang ? "en" : siteLang;
+
   useEffect(() => {
     let cancelled = false;
-    if (siteLang === "en") { setGlossaryMeanings({}); return; }
+    if (meaningLang === "en") { setGlossaryMeanings({}); return; }
     const cacheKey = "clearread-ui-translations-v1";
     let cache: Record<string, string> = {};
     try { cache = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch { cache = {}; }
-    const meanings = [...new Set(GLOSSARY.map(([, english]) => english))];
+    const meanings = [...new Set(GLOSSARY_CONCEPTS.map(([english]) => english))];
     const out: Record<string, string> = {};
-    meanings.forEach((m) => { if (cache[`${siteLang}|${m}`]) out[m] = cache[`${siteLang}|${m}`]; });
+    meanings.forEach((m) => { if (cache[`${meaningLang}|${m}`]) out[m] = cache[`${meaningLang}|${m}`]; });
     setGlossaryMeanings({ ...out });
     const missing = meanings.filter((m) => !out[m]);
     let index = 0;
@@ -908,33 +990,38 @@ function LanguageHelp() {
       while (index < missing.length && !cancelled) {
         const meaning = missing[index++];
         try {
-          const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(meaning)}&langpair=en|${encodeURIComponent(siteLang)}`);
+          const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(meaning)}&langpair=en|${encodeURIComponent(meaningLang)}`);
           const d = await r.json();
           const translated = d?.responseData?.translatedText;
           if (typeof translated === "string" && translated.trim() && !/INVALID|MYMEMORY WARNING/i.test(translated)) {
             out[meaning] = translated.trim();
-            cache[`${siteLang}|${meaning}`] = out[meaning];
+            cache[`${meaningLang}|${meaning}`] = out[meaning];
             if (!cancelled) setGlossaryMeanings({ ...out });
           }
         } catch { /* English fallback */ }
       }
     })).then(() => { try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* ignore */ } });
     return () => { cancelled = true; };
-  }, [siteLang]);
-  const meaningFor = (english: string) => (siteLang === "en" ? english : glossaryMeanings[english] || english);
+  }, [meaningLang]);
+
+  const meaningFor = (english: string, definition: string) =>
+    meaningLang === "en"
+      ? (sourceLang === "en" ? definition : english)
+      : glossaryMeanings[english] || english;
   const [result, setResult] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
 
   const foundWords = useMemo(() => {
-    const lower = text.toLocaleLowerCase("it");
-    return GLOSSARY.filter(([italian]) => lower.includes(italian));
-  }, [text]);
+    const lower = text.toLocaleLowerCase(sourceLang);
+    return glossary.filter((entry) => lower.includes(entry.word.toLocaleLowerCase(sourceLang)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, sourceLang]);
 
   const translate = async () => {
     const clean = text.trim();
     if (!clean) {
-      setStatus("Paste Italian school text first.");
+      setStatus("Paste school text first.");
       return;
     }
     setLoading(true);
@@ -943,7 +1030,7 @@ function LanguageHelp() {
     try {
       const translated: string[] = [];
       for (const chunk of splitForTranslation(clean)) {
-        const params = new URLSearchParams({ q: chunk, langpair: `it|${target}` });
+        const params = new URLSearchParams({ q: chunk, langpair: `${source}|${target}` });
         const response = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`);
         if (!response.ok) throw new Error("Translator did not answer");
         const data = (await response.json()) as {
@@ -967,26 +1054,49 @@ function LanguageHelp() {
     }
   };
 
+  const sourceLabel = LANGUAGE_OPTIONS.find((option) => option.code === sourceLang)?.label || sourceLang;
+
   return (
     <SectionShell
       icon={<Languages size={28} aria-hidden="true" />}
       title="Language Help"
-      intro="Paste Italian school text and translate it into your selected language. Translation uses the free MyMemory API only when you press Translate."
+      intro="Choose your country, paste school text and translate it into your selected language. School words follow your country — Italian words appear only if you choose Italy. Translation uses the free MyMemory API only when you press Translate."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <CountryPicker country={country} siteLang={siteLang} onPick={pickCountry} />
+      <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
+        Showing school words for <strong data-no-translate>{countryLabelFor(country, siteLang)}</strong>{" "}
+        in <strong data-no-translate>{sourceLabel}</strong>. This country is shared with Form Help.
+      </p>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
-          <label className="block text-base font-semibold" htmlFor="italian-text">
-            Italian school text
+          <label className="block text-base font-semibold" htmlFor="school-text">
+            School text
           </label>
           <textarea
-            id="italian-text"
+            id="school-text"
             value={text}
             onChange={(event) => setText(event.target.value)}
             rows={9}
             placeholder="Paste school text here…"
+            lang={source}
+            dir={RTL_LANGS.has(source) ? "rtl" : "ltr"}
             className="mt-2 w-full rounded-lg border border-input bg-background p-4 text-lg leading-8"
           />
           <div className="mt-4 flex flex-wrap items-end gap-3">
+            <label className="text-base font-semibold">
+              Translate from
+              <select
+                data-no-translate
+                aria-label="Translate from language"
+                value={source}
+                onChange={(event) => setSource(event.target.value)}
+                className="mt-2 block min-h-12 max-w-full rounded-lg border border-input bg-background px-3 text-lg"
+              >
+                {LANGUAGE_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>{option.label}</option>
+                ))}
+              </select>
+            </label>
             <label className="text-base font-semibold">
               Translate to
               <select
@@ -1032,9 +1142,9 @@ function LanguageHelp() {
             <div className="mt-7 border-t border-border pt-5">
               <h3 className="text-xl font-bold">School words found</h3>
               <ul className="mt-3 space-y-2 text-base leading-7">
-                {foundWords.map(([italian, english]) => (
-                  <li key={italian}>
-                    <strong data-no-translate lang="it">{italian}</strong> = <span data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{meaningFor(english)}</span>
+                {foundWords.map((entry) => (
+                  <li key={entry.english}>
+                    <strong data-no-translate lang={sourceLang} dir={RTL_LANGS.has(sourceLang) ? "rtl" : "ltr"}>{entry.word}</strong> = <span data-no-translate lang={meaningLang} dir={RTL_LANGS.has(meaningLang) ? "rtl" : "ltr"}>{meaningFor(entry.english, entry.definition)}</span>
                   </li>
                 ))}
               </ul>
@@ -1046,11 +1156,11 @@ function LanguageHelp() {
       <section className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-7">
         <h2 className="text-2xl font-bold">School-word glossary</h2>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {GLOSSARY.map(([italian, english]) => (
-            <div key={italian} className="rounded-lg bg-secondary p-4 text-base leading-7">
-              <strong data-no-translate lang="it">{italian}</strong>
+          {glossary.map((entry) => (
+            <div key={entry.english} className="rounded-lg bg-secondary p-4 text-base leading-7">
+              <strong data-no-translate lang={sourceLang} dir={RTL_LANGS.has(sourceLang) ? "rtl" : "ltr"}>{entry.word}</strong>
               <br />
-              <span data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{meaningFor(english)}</span>
+              <span data-no-translate lang={meaningLang} dir={RTL_LANGS.has(meaningLang) ? "rtl" : "ltr"}>{meaningFor(entry.english, entry.definition)}</span>
             </div>
           ))}
         </div>

@@ -44,11 +44,11 @@ Step-by-step help for school enrolment/office forms, scholarship/free-help forms
 
 ### Language Help
 
-Paste Italian school text and translate it to simple English or Urdu.
+Choose your country (shared with Form Help), paste school text and translate it into your selected language. The translator source defaults to that country's language and the target to the selected site language; both selectors offer all 113 languages.
 
 - Translator API: free MyMemory API (`api.mymemory.translated.net/get`), no key required, called from the browser only when the user presses **Translate**. Text is split into small chunks because the free API accepts small segments and has a daily limit.
 - Privacy note in the UI warns users not to paste passwords or private documents, because translated text is sent to MyMemory.
-- Built-in Italian school-word glossary gives English and Urdu meanings even if the free translator is unavailable or reaches its daily limit.
+- Built-in school-word glossary follows the selected country: Italy shows Italian words, Pakistan Urdu, India Hindi, Spain Spanish, France French, Germany German, Portugal Portuguese, Bangladesh Bengali, Turkey Turkish, Ukraine Ukrainian, Romania Romanian, Poland Polish, Arabic countries Arabic, and other countries English. Meanings are shown in the selected site language (English when it matches the source language), so a Punjabi user sees Urdu school words with Punjabi meanings — Italian words appear only when Italy is chosen.
 
 ### Grade Plan
 
@@ -89,4 +89,4 @@ AI tools were used and are disclosed here. Lovable was used to scaffold and iter
 
 ## Site-wide language
 
-Use the Language selector in the header (113 searchable languages). Type the English name, native name or country — for example Urdu, Pakistan, Italian or Italy — then tap the result or press Enter. Core UI strings are built in for main languages; remaining interface text is translated with the free, no-key MyMemory API and cached in the browser, with English fallback. Urdu/Arabic/Persian/Hebrew/Pashto use right-to-left layout. Your document text is not sent for UI translation. The selected language also controls Language Help: the Italian school-word glossary meanings and the default translation target follow it, and all 113 languages are available as translation targets.
+Use the Language selector in the header (113 searchable languages). Type the English name, native name or country — for example Urdu, Pakistan, Italian or Italy — then tap the result or press Enter. Core UI strings are built in for main languages; remaining interface text is translated with the free, no-key MyMemory API and cached in the browser, with English fallback. Urdu/Arabic/Persian/Hebrew/Pashto use right-to-left layout. Your document text is not sent for UI translation. The selected language also controls Language Help: it follows that language's country (shared with Form Help), the glossary source words follow the country, meanings and the default translation target follow the selected language, and all 113 languages are available as translation source and target.
