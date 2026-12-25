@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { LANGUAGE_OPTIONS } from "./LanguageSetting";
+import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, isBadTranslation } from "./LanguageSetting";
 import {
   BookOpenText,
   Calculator,
@@ -915,6 +915,15 @@ const GLOSSARY_WORDS: Record<string, string[]> = {
   ro: ["anunț școlar", "termen limită", "temă pentru acasă", "test", "ascultare orală", "carnet de note", "înscriere", "secretariat", "părinți", "absență", "motivare a absenței", "bursă", "manuale școlare", "cantină", "transport"],
   pl: ["ogłoszenie szkolne", "termin", "praca domowa", "sprawdzian", "odpowiedź ustna", "świadectwo", "zapis do szkoły", "sekretariat", "rodzice", "nieobecność", "usprawiedliwienie", "stypendium", "podręczniki", "stołówka szkolna", "transport"],
   ar: ["إشعار مدرسي", "الموعد النهائي", "الواجب المنزلي", "اختبار", "اختبار شفهي", "كشف الدرجات", "التسجيل", "مكتب المدرسة", "أولياء الأمور", "الغياب", "عذر الغياب", "منحة دراسية", "الكتب المدرسية", "مقصف المدرسة", "النقل"],
+  // Built-in meanings for the other main languages too, so core glossary
+  // words never depend on MyMemory (it once returned Punjabi "parents" as
+  // "ਮਾਪੇtoggle child and parent tags").
+  pa: ["ਸਕੂਲ ਨੋਟਿਸ", "ਆਖਰੀ ਤਾਰੀਖ", "ਘਰ ਦਾ ਕੰਮ", "ਟੈਸਟ", "ਮੌਖਿਕ ਟੈਸਟ / ਅਧਿਆਪਕ ਦੇ ਸਵਾਲ", "ਰਿਪੋਰਟ ਕਾਰਡ", "ਦਾਖਲਾ", "ਸਕੂਲ ਦਫਤਰ", "ਮਾਪੇ", "ਗੈਰ-ਹਾਜ਼ਰੀ", "ਗੈਰ-ਹਾਜ਼ਰੀ ਦਾ ਨੋਟ", "ਸਕਾਲਰਸ਼ਿਪ", "ਸਕੂਲ ਦੀਆਂ ਕਿਤਾਬਾਂ", "ਸਕੂਲ ਕੈਂਟੀਨ / ਖਾਣਾ", "ਆਵਾਜਾਈ"],
+  "zh-CN": ["学校通知", "截止日期", "作业", "考试", "口试 / 老师提问", "成绩单", "入学报名", "学校办公室", "家长", "缺勤", "请假条", "奖学金", "教科书", "学校食堂 / 餐食", "交通"],
+  ja: ["学校のお知らせ", "締め切り", "宿題", "テスト", "口頭テスト / 先生の質問", "成績表", "入学手続き", "学校事務室", "保護者", "欠席", "欠席届", "奨学金", "教科書", "学校食堂 / 給食", "交通"],
+  ko: ["학교 공지", "마감일", "숙제", "시험", "구술 시험 / 선생님 질문", "성적표", "입학 등록", "학교 사무실", "학부모", "결석", "결석 사유서", "장학금", "교과서", "학교 식당 / 급식", "교통"],
+  ru: ["школьное уведомление", "крайний срок", "домашнее задание", "контрольная работа", "устный опрос", "табель успеваемости", "зачисление", "школьный офис", "родители", "отсутствие", "объяснительная записка", "стипендия", "учебники", "школьная столовая", "транспорт"],
+  nl: ["schoolbericht", "deadline", "huiswerk", "toets", "mondelinge toets / vragen van de leraar", "rapport", "inschrijving", "schoolkantoor", "ouders", "afwezigheid", "afwezigheidsbriefje", "beurs", "schoolboeken", "schoolkantine / maaltijden", "vervoer"],
 };
 
 const RTL_LANGS = new Set(["ur", "ar", "fa", "he", "ps", "sd", "dv", "ug", "yi"]);
@@ -977,12 +986,26 @@ function LanguageHelp() {
   useEffect(() => {
     let cancelled = false;
     if (meaningLang === "en") { setGlossaryMeanings({}); return; }
-    const cacheKey = "clearread-ui-translations-v1";
+    // Built-in meanings first: main languages never hit MyMemory for the
+    // glossary, so no artifact like "ਮਾਪੇtoggle child and parent tags".
+    const builtIn = GLOSSARY_WORDS[meaningLang];
+    if (builtIn) {
+      const out: Record<string, string> = {};
+      GLOSSARY_CONCEPTS.forEach(([english], i) => { if (builtIn[i]) out[english] = builtIn[i]; });
+      setGlossaryMeanings(out);
+      return;
+    }
+    const cacheKey = TRANSLATION_CACHE_KEY;
+    try { localStorage.removeItem("clearread-ui-translations-v1"); } catch { /* ignore */ }
     let cache: Record<string, string> = {};
     try { cache = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch { cache = {}; }
     const meanings = [...new Set(GLOSSARY_CONCEPTS.map(([english]) => english))];
     const out: Record<string, string> = {};
-    meanings.forEach((m) => { if (cache[`${meaningLang}|${m}`]) out[m] = cache[`${meaningLang}|${m}`]; });
+    meanings.forEach((m) => {
+      const cached = cache[`${meaningLang}|${m}`];
+      if (cached && !isBadTranslation(meaningLang, cached)) out[m] = cached;
+      else if (cached) delete cache[`${meaningLang}|${m}`];
+    });
     setGlossaryMeanings({ ...out });
     const missing = meanings.filter((m) => !out[m]);
     let index = 0;
@@ -993,7 +1016,7 @@ function LanguageHelp() {
           const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(meaning)}&langpair=en|${encodeURIComponent(meaningLang)}`);
           const d = await r.json();
           const translated = d?.responseData?.translatedText;
-          if (typeof translated === "string" && translated.trim() && !/INVALID|MYMEMORY WARNING/i.test(translated)) {
+          if (typeof translated === "string" && translated.trim() && !isBadTranslation(meaningLang, translated)) {
             out[meaning] = translated.trim();
             cache[`${meaningLang}|${meaning}`] = out[meaning];
             if (!cancelled) setGlossaryMeanings({ ...out });

@@ -222,10 +222,47 @@ const CORE: Record<string, string[]> = {
 const SKIP = "[data-no-translate],.document-sheet,script,style,[contenteditable='true']";
 const originals = new WeakMap<Text, { source: string; applied: string }>();
 const attrOriginals = new WeakMap<Element, Map<string, { source: string; applied: string }>>();
-const cacheKey = "clearread-ui-translations-v1";
+// v2: v1 could hold bad MyMemory results (e.g. Punjabi "parents" cached as
+// "ਮਾਪੇtoggle child and parent tags"), so the old cache is dropped entirely.
+export const TRANSLATION_CACHE_KEY = "clearread-ui-translations-v2";
+const cacheKey = TRANSLATION_CACHE_KEY;
+
+// Languages whose normal script is not Latin: a translation for one of these
+// that still contains English words is a machine-translation artifact, not a
+// real translation (brand names like PDF/GradBuddy are allowed).
+const NON_LATIN_LANGS = new Set([
+  "ur", "ar", "fa", "he", "ps", "sd", "dv", "ug", "yi", "hi", "pa", "bn",
+  "zh-CN", "zh-TW", "ja", "ko", "ru", "uk", "be", "bg", "sr", "mk", "kk",
+  "ky", "mn", "tg", "tt", "am", "hy", "ka", "el", "gu", "kn", "ml", "mr",
+  "ne", "or", "si", "ta", "te", "as", "sa", "bo", "km", "lo", "my", "th",
+]);
+const ALLOWED_LATIN = /\b(PDF|ClearRead|GradBuddy|MyMemory|Kokoro|Google|Vercel|WhatsApp|Gmail|email|OK)\b/gi;
+const ARTIFACT = /\b(toggle|child and parent|parent tags|click here|dropdown|drop-down|placeholder|aria-label|checkbox|radio button|tooltip|hover|scroll down|cookie|javascript|undefined|translated by|machine translation|please select|no query|query length|mymemory|invalid)\b/i;
+
+/** True when a MyMemory result looks like an artifact and must not be shown or cached. */
+export function isBadTranslation(lang: string, text: string): boolean {
+  const clean = text.trim();
+  if (!clean) return true;
+  if (ARTIFACT.test(clean)) return true;
+  if (NON_LATIN_LANGS.has(lang)) {
+    const withoutBrands = clean.replace(ALLOWED_LATIN, " ");
+    // Any remaining English word (3+ letters) in a non-Latin translation is
+    // leftover source/UI text, e.g. "ਮਾਪੇtoggle child and parent tags".
+    if (/[A-Za-z]{3,}/.test(withoutBrands)) return true;
+  }
+  return false;
+}
 
 function loadCache(): Record<string, string> {
-  try { return JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch { return {}; }
+  try { localStorage.removeItem("clearread-ui-translations-v1"); } catch { /* ignore */ }
+  let cache: Record<string, string> = {};
+  try { cache = JSON.parse(localStorage.getItem(cacheKey) || "{}"); } catch { cache = {}; }
+  // Purge anything bad that slipped in, so it is re-fetched or falls back.
+  for (const key of Object.keys(cache)) {
+    const lang = key.split("|")[0];
+    if (isBadTranslation(lang, cache[key])) delete cache[key];
+  }
+  return cache;
 }
 function coreTranslation(lang: string, text: string) {
   const i = CORE_KEYS.indexOf(text as (typeof CORE_KEYS)[number]);
@@ -240,7 +277,7 @@ async function translateText(lang: string, text: string, cache: Record<string, s
     const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=en|${encodeURIComponent(lang)}`);
     const d = await r.json();
     const out = d?.responseData?.translatedText;
-    if (typeof out === "string" && out.trim() && !/INVALID|QUERY LENGTH|MYMEMORY WARNING/i.test(out)) {
+    if (typeof out === "string" && out.trim() && !isBadTranslation(lang, out)) {
       cache[key] = out.trim();
       return cache[key];
     }

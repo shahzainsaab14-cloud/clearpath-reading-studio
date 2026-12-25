@@ -48,7 +48,7 @@ Choose your country (shared with Form Help), paste school text and translate it 
 
 - Translator API: free MyMemory API (`api.mymemory.translated.net/get`), no key required, called from the browser only when the user presses **Translate**. Text is split into small chunks because the free API accepts small segments and has a daily limit.
 - Privacy note in the UI warns users not to paste passwords or private documents, because translated text is sent to MyMemory.
-- Built-in school-word glossary follows the selected country: Italy shows Italian words, Pakistan Urdu, India Hindi, Spain Spanish, France French, Germany German, Portugal Portuguese, Bangladesh Bengali, Turkey Turkish, Ukraine Ukrainian, Romania Romanian, Poland Polish, Arabic countries Arabic, and other countries English. Meanings are shown in the selected site language (English when it matches the source language), so a Punjabi user sees Urdu school words with Punjabi meanings — Italian words appear only when Italy is chosen.
+- Built-in school-word glossary follows the selected country: Italy shows Italian words, Pakistan Urdu, India Hindi, Spain Spanish, France French, Germany German, Portugal Portuguese, Bangladesh Bengali, Turkey Turkish, Ukraine Ukrainian, Romania Romanian, Poland Polish, Arabic countries Arabic, and other countries English. Meanings are shown in the selected site language (English when it matches the source language), so a Punjabi user sees Urdu school words with Punjabi meanings — Italian words appear only when Italy is chosen. Core glossary meanings are built in for the main languages; other languages use MyMemory with an artifact filter (results containing leftover English UI text are rejected and never cached) and English fallback.
 
 ### Grade Plan
 
