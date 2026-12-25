@@ -45,6 +45,11 @@ import {
 } from "@/lib/reading";
 import { pickBrowserVoice } from "@/lib/speech";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  STUDENT_SECTIONS,
+  StudentHelpSection,
+  type StudentSection,
+} from "@/components/StudentHelpSections";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -152,6 +157,7 @@ function BionicText({ text }: { text: string }) {
 }
 
 export function ClearReadWorkspace() {
+  const [studentSection, setStudentSection] = useState<StudentSection>("read");
   const [documentData, setDocumentData] = useState<ReadingDocument>(
     SAMPLE_DOCUMENTS[0]!,
   );
@@ -759,6 +765,30 @@ export function ClearReadWorkspace() {
         </div>
       </header>
 
+      <nav className="student-topbar print:hidden" aria-label="ClearRead student sections">
+        <div className="student-topbar-inner">
+          {STUDENT_SECTIONS.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              className="student-topbar-button"
+              aria-current={studentSection === section.id ? "page" : undefined}
+              onClick={() => {
+                if (section.id !== "read") stopSpeech();
+                setStudentSection(section.id);
+                setControlsOpen(false);
+              }}
+            >
+              {section.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {studentSection !== "read" ? (
+        <StudentHelpSection section={studentSection} />
+      ) : (
+        <>
       <section className="telemetry-bar print:hidden" aria-label="Document readability summary">
         <dl className="telemetry-grid mx-auto max-w-[1600px] px-4 sm:px-6">
           <div className="telemetry-item">
@@ -1172,6 +1202,8 @@ export function ClearReadWorkspace() {
           </div>
         </section>
       </main>
+        </>
+      )}
     </div>
   );
 }

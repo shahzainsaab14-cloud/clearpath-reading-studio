@@ -116,6 +116,47 @@ textarea:focus-visible,
   background: var(--card);
 }
 
+.student-topbar {
+  position: sticky;
+  top: 64px;
+  z-index: 39;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.student-topbar-inner {
+  display: flex;
+  gap: 6px;
+  max-width: 1600px;
+  margin: 0 auto;
+  overflow-x: auto;
+  padding: 10px 16px;
+  scrollbar-width: thin;
+}
+
+.student-topbar-button {
+  min-height: 44px;
+  flex: 1 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  padding: 9px 16px;
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.student-topbar-button:hover {
+  border-color: var(--primary);
+}
+
+.student-topbar-button[aria-current="page"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
 .brand-mark {
   display: grid;
   width: 31px;
@@ -169,8 +210,8 @@ textarea:focus-visible,
 
 .control-rail {
   position: sticky;
-  top: 64px;
-  height: calc(100vh - 64px);
+  top: 128px;
+  height: calc(100vh - 128px);
   overflow-y: auto;
   border-right: 1px solid var(--border);
   background: var(--card);
@@ -594,6 +635,19 @@ textarea:focus-visible,
     height: 58px;
   }
 
+  .student-topbar {
+    top: 58px;
+  }
+
+  .student-topbar-inner {
+    padding-inline: 10px;
+  }
+
+  .student-topbar-button {
+    padding-inline: 13px;
+    font-size: 14px;
+  }
+
   .telemetry-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -654,6 +708,7 @@ textarea:focus-visible,
   }
 
   .app-header,
+  .student-topbar,
   .telemetry-bar,
   .control-rail,
   .document-toolbar,
