@@ -395,7 +395,7 @@ export function LanguageSetting() {
   }, [lang]);
 
   return (
-    <div data-no-translate className="relative flex shrink-0 items-center gap-1.5 text-xs font-semibold" title="Language">
+    <div data-no-translate className="language-picker relative flex shrink-0 items-center gap-1.5 text-xs font-semibold" title="Language">
       <Globe2 size={16} aria-hidden="true" />
       <span className="hidden lg:inline">Language</span>
       <input
@@ -418,13 +418,13 @@ export function LanguageSetting() {
           else if (e.key === "Enter") { e.preventDefault(); const pick = results[highlight] || results[0]; if (pick) choose(pick); }
           else if (e.key === "Escape") { setOpen(false); setQuery(current.label); }
         }}
-        className="h-9 w-[132px] rounded-md border border-input bg-card px-2 text-xs font-semibold text-foreground sm:w-[180px]"
+        className="language-picker-input h-10 w-[132px] rounded-full border border-input bg-card px-3 text-xs font-semibold text-foreground sm:w-[180px]"
       />
       {open && (
         <ul
           id="clearread-language-list"
           role="listbox"
-          className="absolute end-0 top-full z-50 mt-1 max-h-80 w-72 max-w-[86vw] overflow-y-auto rounded-lg border border-border bg-card p-1 text-start shadow-xl"
+          className="language-picker-menu absolute end-0 top-full z-50 mt-2 max-h-80 w-72 max-w-[86vw] overflow-y-auto rounded-2xl border border-border bg-card p-1.5 text-start shadow-xl"
         >
           {results.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">No language found. Try Urdu or Italian.</li>}
           {results.map((option, index) => (

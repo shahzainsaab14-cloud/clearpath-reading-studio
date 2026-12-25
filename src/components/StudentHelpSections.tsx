@@ -175,7 +175,7 @@ function GradBuddyPlan() {
 
   return (
     <section
-      className="mt-6 rounded-xl border border-primary/40 bg-card p-5 sm:p-7"
+      className="mt-6 rounded-xl border border-primary/40 bg-card p-5 sm:p-7 help-card"
       aria-label="GradBuddy student loan plan"
     >
       <h2 className="flex items-center gap-2 text-2xl font-bold">
@@ -223,7 +223,7 @@ function GradBuddyPlan() {
         type="button"
         onClick={getPlan}
         disabled={loading || !college.trim() || !major.trim() || !state.trim()}
-        className="mt-5 min-h-12 rounded-lg bg-primary px-6 text-lg font-bold text-primary-foreground disabled:opacity-50"
+        className="mt-5 min-h-12 rounded-lg bg-primary px-6 text-lg font-bold text-primary-foreground disabled:opacity-50 help-primary-button"
       >
         {loading ? "Making your GradBuddy plan…" : "Get GradBuddy Plan"}
       </button>
@@ -238,7 +238,7 @@ function GradBuddyPlan() {
         </p>
       )}
       {answer && (
-        <div className="mt-6 rounded-xl border border-primary/30 bg-accent p-5 sm:p-7" aria-live="polite">
+        <div className="mt-6 rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
           <p className="text-sm font-bold uppercase tracking-[0.14em] text-primary">
             GradBuddy plan{answer.context?.college_name ? ` — ${answer.context.college_name}` : ""}
           </p>
@@ -293,7 +293,7 @@ function GradBuddyPlan() {
               href={answer.link.url}
               target="_blank"
               rel="noreferrer"
-              className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-primary px-6 text-lg font-bold text-primary-foreground"
+              className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-primary px-6 text-lg font-bold text-primary-foreground help-primary-button"
             >
               Open my full GradBuddy plan
             </a>
@@ -311,7 +311,7 @@ function GradBuddyPlan() {
 function CheckList({ title, items }: { title: string; items: string[] }) {
   const [checked, setChecked] = useState<boolean[]>(() => items.map(() => false));
   return (
-    <section className="rounded-xl border border-border bg-card p-5">
+    <section className="rounded-xl border border-border bg-card p-5 help-card">
       <h3 className="text-xl font-bold">{title}</h3>
       <div className="mt-4 space-y-3">
         {items.map((item, index) => (
@@ -367,7 +367,7 @@ function SectionShell({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+    <main className="student-help mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="max-w-3xl">
         <div className="flex items-center gap-3 text-primary">
           {icon}
@@ -423,7 +423,7 @@ function MoneyPlan() {
       intro="See the full school cost in simple numbers. This includes free help and scholarships, so you do not plan a loan before checking free money first."
     >
       <div className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7" aria-label="Education cost inputs">
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-label="Education cost inputs">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
             <Calculator aria-hidden="true" /> Your numbers
           </h2>
@@ -444,7 +444,7 @@ function MoneyPlan() {
           </p>
         </section>
 
-        <section className="rounded-xl border border-primary/30 bg-accent p-5 sm:p-7" aria-live="polite">
+        <section className="rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
           <h2 className="text-2xl font-bold">Simple result</h2>
           <dl className="mt-6 space-y-5 text-lg">
             <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
@@ -827,7 +827,7 @@ function FormHelp() {
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <h2 className="text-2xl font-bold">What the words mean</h2>
           <dl className="mt-5 space-y-4">
             {guide.fields.map(([word, meaning, keepOriginal]) => (
@@ -845,7 +845,7 @@ function FormHelp() {
         </section>
         <div className="space-y-6">
           <CheckList key={`${country}-${formType}`} title="Documents to prepare" items={[...guide.documents]} />
-          <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
+          <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
             <h2 className="text-2xl font-bold">{guide.sentenceHeading}</h2>
             <p
               className="mt-4 text-lg leading-8"
@@ -1091,7 +1091,7 @@ function LanguageHelp() {
         in <strong data-no-translate>{sourceLabel}</strong>. This country is shared with Form Help.
       </p>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <label className="block text-base font-semibold" htmlFor="school-text">
             School text
           </label>
@@ -1138,7 +1138,7 @@ function LanguageHelp() {
               type="button"
               disabled={loading}
               onClick={translate}
-              className="min-h-12 rounded-lg bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-50"
+              className="min-h-12 rounded-lg bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-50 help-primary-button"
             >
               {loading ? "Translating…" : "Translate"}
             </button>
@@ -1150,7 +1150,7 @@ function LanguageHelp() {
           {status && <p className="mt-3 text-base font-semibold" role="status">{status}</p>}
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7" aria-live="polite">
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-live="polite">
           <h2 className="text-2xl font-bold">Translation</h2>
           <p
             className="mt-4 min-h-40 whitespace-pre-wrap text-lg leading-9"
@@ -1176,7 +1176,7 @@ function LanguageHelp() {
         </section>
       </div>
 
-      <section className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-7">
+      <section className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
         <h2 className="text-2xl font-bold">School-word glossary</h2>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {glossary.map((entry) => (
@@ -1227,7 +1227,7 @@ function GradePlan() {
       intro="Use Italian school grades from 0 to 10. See your average now and what grade you need next."
     >
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <label className="block text-base font-semibold" htmlFor="grades">
             Your grades
           </label>
@@ -1243,7 +1243,7 @@ function GradePlan() {
             <Field label="Future grades count" value={futureCount} onChange={setFutureCount} min="1" step="1" />
           </div>
         </section>
-        <section className="rounded-xl border border-primary/30 bg-accent p-5 sm:p-7" aria-live="polite">
+        <section className="rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
           <h2 className="text-2xl font-bold">Your plan</h2>
           <p className="mt-5 text-lg leading-8">
             Grades counted: <strong>{result.values.length}</strong>
@@ -1282,7 +1282,7 @@ function LocalHelp() {
       intro="Find real help near your school without fake listings. ClearRead makes a safe search and gives you questions to ask the school office, library or Comune."
     >
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <h2 className="text-2xl font-bold">Search near you</h2>
           <label className="mt-5 block text-base font-semibold">
             What do you need?
@@ -1311,7 +1311,7 @@ function LocalHelp() {
             href={searchUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-primary px-6 text-base font-bold text-primary-foreground"
+            className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-primary px-6 text-base font-bold text-primary-foreground help-primary-button"
           >
             Search real local help
           </a>
@@ -1332,7 +1332,7 @@ function LocalHelp() {
               "Local charity or community centre",
             ]}
           />
-          <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
+          <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
             <h2 className="flex items-center gap-2 text-2xl font-bold">
               <BookOpenText aria-hidden="true" /> Italian questions to copy
             </h2>
