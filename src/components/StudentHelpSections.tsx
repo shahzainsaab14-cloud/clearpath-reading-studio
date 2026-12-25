@@ -1198,8 +1198,7 @@ function GradePlan() {
   const [futureCount, setFutureCount] = useState("2");
 
   const result = useMemo(() => {
-    const values = grades
-      .split(/[\s,;]+/)
+    const values = (grades.match(/\d+(?:[.,]\d+)?/g) ?? [])
       .map((value) => Number(value.replace(",", ".")))
       .filter((value) => Number.isFinite(value) && value >= 0 && value <= 10);
     const future = Math.max(1, Math.round(numberValue(futureCount)));

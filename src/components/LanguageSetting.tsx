@@ -363,6 +363,7 @@ export function LanguageSetting() {
         applying = true;
         jobs.forEach((j) => { if (j.get() === j.captured) j.set(j.source.trim()); });
         applying = false;
+        setBusy(false);
         return;
       }
       const unique = [...new Set(jobs.map((j) => j.source.trim()))];
@@ -375,7 +376,7 @@ export function LanguageSetting() {
           results.set(text, await translateText(lang, text, cache));
         }
       }));
-      if (run !== runRef.current) return;
+      if (run !== runRef.current) { setBusy(false); return; }
       try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* cache full: ignore */ }
       applying = true;
       jobs.forEach((j) => { if (j.get() === j.captured) j.set(results.get(j.source.trim()) || j.source.trim()); });
