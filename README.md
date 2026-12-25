@@ -36,7 +36,7 @@ Inputs: years of study, yearly tuition/fees, yearly living/books/transport, year
 
 Outputs: total cost, grants + family contribution, money still needed, estimated loan monthly payment, a simple verdict, a free-help checklist and a before-any-loan checklist.
 
-**GradBuddy API status:** the calculator is local and **GradBuddy API-ready / optional**. The public GradBuddy developer page at https://uat.gradbuddy.io/developers was checked on 2026-12-25 and only showed a loading page, with no usable public endpoint, authentication or key instructions available to integrate safely. No endpoint or key was invented, and no secret is exposed in browser code. If GradBuddy partner access is provided, it should be connected through a server-side route so any key stays secret.
+**GradBuddy API:** Money Plan also uses the real GradBuddy Plan API. The student enters a US college name/ID, major, US state, family income and optional family/work contributions, then presses **Get GradBuddy Plan**. ClearRead sends `POST https://plan.gradbuddy.io/v1/plan` with `partner: "clearread"` from the browser; no API key or payment is needed. ClearRead shows GradBuddy's explanation, estimated yearly cost/grants, total borrowed, suggested monthly payment and the signed `link.url` to the full plan. Family income is sent to GradBuddy only after that button press and is not stored by ClearRead; GradBuddy states it is used only to estimate grants and is not kept in the response, share link or logs. If GradBuddy errors or times out, ClearRead says so honestly and the local calculator above still works.
 
 ### Form Help
 
@@ -61,8 +61,9 @@ Search guidance for free books, study places/libraries, school meals, transport 
 ## Privacy
 
 - Reader documents and PDFs stay on the device.
-- Money, form, grade and local-help checklists run locally.
-- Language Help is the exception: pasted text is sent to the free MyMemory translator only after the user presses Translate.
+- Local Money Plan, form, grade and local-help checklists run locally.
+- GradBuddy plan numbers, including family income, are sent to GradBuddy only after the user presses **Get GradBuddy Plan**; ClearRead does not store them.
+- Language Help text is sent to the free MyMemory translator only after the user presses Translate.
 
 ## Tech stack
 

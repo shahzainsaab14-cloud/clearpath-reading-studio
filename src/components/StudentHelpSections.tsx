@@ -66,6 +66,247 @@ function Field({
   );
 }
 
+function TextField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  inputMode,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  inputMode?: "text" | "numeric" | "decimal";
+}) {
+  return (
+    <label className="block text-base font-semibold">
+      {label}
+      <input
+        type="text"
+        inputMode={inputMode}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg text-foreground"
+      />
+    </label>
+  );
+}
+
+type GradBuddyAnswer = {
+  context?: { college_name?: string };
+  defaults?: {
+    costs?: { total?: number; years?: number };
+    aid?: { grants?: number };
+  };
+  headline?: { total_borrowed?: number; monthly_payment?: number };
+  explanation?: { title?: string; lead?: string; details?: string[]; fixes?: string[] };
+  link?: { url?: string };
+  partner_note?: string;
+};
+
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+function GradBuddyPlan() {
+  const [college, setCollege] = useState("174066");
+  const [major, setMajor] = useState("Economics");
+  const [state, setState] = useState("MN");
+  const [familyIncome, setFamilyIncome] = useState("48000");
+  const [parentContribution, setParentContribution] = useState("");
+  const [workContribution, setWorkContribution] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [answer, setAnswer] = useState<GradBuddyAnswer | null>(null);
+
+  async function getPlan() {
+    setLoading(true);
+    setError("");
+    setAnswer(null);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 45000);
+    try {
+      const person: Record<string, string | number> = {
+        college: /^\d+$/.test(college.trim()) ? Number(college.trim()) : college.trim(),
+        major: major.trim(),
+        state: state.trim().toUpperCase(),
+        family_income: numberValue(familyIncome),
+      };
+      if (parentContribution.trim()) person.parent_contribution = numberValue(parentContribution);
+      if (workContribution.trim())
+        person.student_employment_contribution = numberValue(workContribution);
+
+      const response = await fetch("https://plan.gradbuddy.io/v1/plan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ partner: "clearread", person }),
+        signal: controller.signal,
+      });
+      const data = (await response.json().catch(() => null)) as
+        | (GradBuddyAnswer & { message?: string; error?: string; suggestions?: string[] })
+        | null;
+      if (!response.ok || !data) {
+        const suggestion = data?.suggestions?.length
+          ? ` Try: ${data.suggestions.slice(0, 3).join(", ")}.`
+          : "";
+        throw new Error(
+          `${data?.message || data?.error || `GradBuddy returned ${response.status}.`}${suggestion}`,
+        );
+      }
+      setAnswer(data);
+    } catch (caught) {
+      setError(
+        caught instanceof DOMException && caught.name === "AbortError"
+          ? "GradBuddy took too long. Your local Money Plan above still works — try again in a minute."
+          : caught instanceof Error
+            ? `${caught.message} Your local Money Plan above still works.`
+            : "GradBuddy could not be reached. Your local Money Plan above still works.",
+      );
+    } finally {
+      window.clearTimeout(timeout);
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section
+      className="mt-6 rounded-xl border border-primary/40 bg-card p-5 sm:p-7"
+      aria-label="GradBuddy student loan plan"
+    >
+      <h2 className="flex items-center gap-2 text-2xl font-bold">
+        <GraduationCap aria-hidden="true" /> Real GradBuddy plan (US colleges)
+      </h2>
+      <p className="mt-3 text-base leading-7 text-muted-foreground">
+        For a US college, GradBuddy estimates costs, grants and loans, then makes a full plan.
+        The example below is ready — press the button, or change it to your college and major.
+      </p>
+      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <TextField
+          label="College name or ID"
+          value={college}
+          onChange={setCollege}
+          placeholder="174066"
+        />
+        <TextField label="Major" value={major} onChange={setMajor} placeholder="Economics" />
+        <TextField label="US state" value={state} onChange={setState} placeholder="MN" />
+        <Field
+          label="Family income each year"
+          value={familyIncome}
+          onChange={setFamilyIncome}
+          suffix="$ / year"
+        />
+        <Field
+          label="Family can pay each year (optional)"
+          value={parentContribution}
+          onChange={setParentContribution}
+          suffix="$ / year"
+        />
+        <Field
+          label="Student work can pay each year (optional)"
+          value={workContribution}
+          onChange={setWorkContribution}
+          suffix="$ / year"
+        />
+      </div>
+      <p className="mt-5 rounded-lg bg-secondary p-4 text-base leading-7">
+        <strong>Privacy:</strong> nothing is sent until you press the button. Then these numbers,
+        including family income, go to GradBuddy to make the plan. ClearRead does not store them.
+        GradBuddy says family income is used only to estimate grants and is not kept in the plan
+        link or logs.
+      </p>
+      <button
+        type="button"
+        onClick={getPlan}
+        disabled={loading || !college.trim() || !major.trim() || !state.trim()}
+        className="mt-5 min-h-12 rounded-lg bg-primary px-6 text-lg font-bold text-primary-foreground disabled:opacity-50"
+      >
+        {loading ? "Making your GradBuddy plan…" : "Get GradBuddy Plan"}
+      </button>
+      {loading && (
+        <p className="mt-3 text-base text-muted-foreground" aria-live="polite">
+          This can take a few seconds. GradBuddy is solving the loan plan.
+        </p>
+      )}
+      {error && (
+        <p className="mt-5 rounded-lg bg-secondary p-4 text-base font-semibold leading-7" role="alert">
+          {error}
+        </p>
+      )}
+      {answer && (
+        <div className="mt-6 rounded-xl border border-primary/30 bg-accent p-5 sm:p-7" aria-live="polite">
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-primary">
+            GradBuddy plan{answer.context?.college_name ? ` — ${answer.context.college_name}` : ""}
+          </p>
+          {answer.explanation?.title && (
+            <h3 className="mt-3 text-2xl font-bold leading-9">{answer.explanation.title}</h3>
+          )}
+          {answer.explanation?.lead && (
+            <p className="mt-3 text-lg leading-8">{answer.explanation.lead}</p>
+          )}
+          <dl className="mt-5 grid gap-4 text-lg sm:grid-cols-2">
+            {typeof answer.defaults?.costs?.total === "number" && (
+              <div>
+                <dt className="text-muted-foreground">Estimated cost each year</dt>
+                <dd className="text-2xl font-bold">{dollars.format(answer.defaults.costs.total)}</dd>
+              </div>
+            )}
+            {typeof answer.defaults?.aid?.grants === "number" && (
+              <div>
+                <dt className="text-muted-foreground">Estimated grants each year</dt>
+                <dd className="text-2xl font-bold">{dollars.format(answer.defaults.aid.grants)}</dd>
+              </div>
+            )}
+            {typeof answer.headline?.total_borrowed === "number" && (
+              <div>
+                <dt className="text-muted-foreground">Total borrowed</dt>
+                <dd className="text-2xl font-bold">
+                  {dollars.format(answer.headline.total_borrowed)}
+                </dd>
+              </div>
+            )}
+            {typeof answer.headline?.monthly_payment === "number" && (
+              <div>
+                <dt className="text-muted-foreground">Suggested monthly payment</dt>
+                <dd className="text-2xl font-bold">
+                  {dollars.format(answer.headline.monthly_payment)}
+                </dd>
+              </div>
+            )}
+          </dl>
+          {answer.explanation?.details?.map((detail) => (
+            <p key={detail} className="mt-3 text-base leading-7">
+              {detail}
+            </p>
+          ))}
+          {answer.explanation?.fixes?.map((fix) => (
+            <p key={fix} className="mt-3 text-base font-semibold leading-7">
+              {fix}
+            </p>
+          ))}
+          {answer.link?.url && (
+            <a
+              href={answer.link.url}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-primary px-6 text-lg font-bold text-primary-foreground"
+            >
+              Open my full GradBuddy plan
+            </a>
+          )}
+          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+            Estimate for learning only, not financial advice. Check real costs and loan papers
+            before you sign anything.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function CheckList({ title, items }: { title: string; items: string[] }) {
   const [checked, setChecked] = useState<boolean[]>(() => items.map(() => false));
   return (
@@ -196,10 +437,9 @@ function MoneyPlan() {
             <Field label="Years to repay loan" value={loanYears} onChange={setLoanYears} suffix="years" min="1" step="1" />
           </div>
           <p className="mt-6 rounded-lg bg-secondary p-4 text-base leading-7">
-            <strong>GradBuddy API-ready:</strong> this calculator works locally now. The public
-            GradBuddy developer page did not show a usable endpoint or key instructions, so no
-            secret key is put in this website. A server-side GradBuddy connection can be added
-            later if partner access is given.
+            <strong>Two ways:</strong> this calculator works locally for any school and any
+            country. Below it, the real GradBuddy Plan API makes a US-college loan plan. No API
+            key and no payment are needed.
           </p>
         </section>
 
@@ -230,6 +470,8 @@ function MoneyPlan() {
           </p>
         </section>
       </div>
+
+      <GradBuddyPlan />
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <CheckList
