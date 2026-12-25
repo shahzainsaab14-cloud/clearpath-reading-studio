@@ -499,85 +499,315 @@ function MoneyPlan() {
   );
 }
 
-const FORM_GUIDES = {
+type FormGuide = {
+  label: string;
+  fields: Array<[string, string, boolean?]>;
+  documents: string[];
+  sentence: string;
+  sentenceLang: string;
+  sentenceHeading: string;
+};
+
+const ITALY_GUIDES: Record<"school" | "grant" | "absence", FormGuide> = {
   school: {
     label: "School enrolment / school office form",
     fields: [
-      ["Nome e cognome", "Student first name and family name."],
-      ["Codice fiscale", "Italian tax code. Copy it exactly from the card/document."],
-      ["Residenza", "Home address where the student officially lives."],
-      ["Genitore / Tutore", "Parent or legal guardian who signs."],
-      ["Firma", "Signature. A parent/guardian signs if the student is under 18."],
+      ["Nome e cognome", "Student first name and family name.", true],
+      ["Codice fiscale", "Italian tax code. Copy it exactly from the card/document.", true],
+      ["Residenza", "Home address where the student officially lives.", true],
+      ["Genitore / Tutore", "Parent or legal guardian who signs.", true],
+      ["Firma", "Signature. A parent/guardian signs if the student is under 18.", true],
     ],
     documents: ["Student ID or passport", "Codice fiscale", "Parent/guardian ID", "Proof of address if asked", "Previous school report if asked"],
     sentence: "Buongiorno, può aiutarmi a compilare questo modulo? Non capisco questa parte.",
+    sentenceLang: "it",
+    sentenceHeading: "Copy this Italian sentence",
   },
   grant: {
     label: "Scholarship / free help form",
     fields: [
-      ["ISEE", "Family income document used for many discounts and grants in Italy."],
-      ["Scadenza", "Deadline. Send the form before this date."],
-      ["Allegati", "Extra documents you must attach."],
-      ["IBAN", "Bank account code for payment. Check every number slowly."],
-      ["Autocertificazione", "A signed statement that your information is true."],
+      ["ISEE", "Family income document used for many discounts and grants in Italy.", true],
+      ["Scadenza", "Deadline. Send the form before this date.", true],
+      ["Allegati", "Extra documents you must attach.", true],
+      ["IBAN", "Bank account code for payment. Check every number slowly.", true],
+      ["Autocertificazione", "A signed statement that your information is true.", true],
     ],
     documents: ["ISEE document", "Student ID and codice fiscale", "School enrolment proof", "Grades/report if asked", "Bank IBAN if payment is by bank"],
     sentence: "Buongiorno, vorrei sapere quali documenti servono per la borsa di studio e qual è la scadenza.",
+    sentenceLang: "it",
+    sentenceHeading: "Copy this Italian sentence",
   },
   absence: {
     label: "Absence / late arrival note",
     fields: [
-      ["Data", "The day of absence or late arrival."],
-      ["Motivo", "Short true reason, for example illness or family reason."],
-      ["Certificato medico", "Doctor certificate, only if the school asks for it."],
-      ["Firma del genitore", "Parent/guardian signature."],
+      ["Data", "The day of absence or late arrival.", true],
+      ["Motivo", "Short true reason, for example illness or family reason.", true],
+      ["Certificato medico", "Doctor certificate, only if the school asks for it.", true],
+      ["Firma del genitore", "Parent/guardian signature.", true],
     ],
     documents: ["Signed note", "Doctor certificate if asked", "Student school diary/register if your school uses one"],
     sentence: "Buongiorno, mio figlio/mia figlia è stato/a assente per motivi di salute. Grazie.",
+    sentenceLang: "it",
+    sentenceHeading: "Copy this Italian sentence",
   },
-} as const;
+};
+
+// Country selector: Italy-specific words/documents appear ONLY for Italy.
+// Every other country gets a generic checklist in the selected site language,
+// plus a well-known local ID term with a caution where one is safe to name.
+const COUNTRY_CODES = "IT PK IN BD US GB ES FR DE PT NL BE CH AT IE PL RO UA GR SE NO DK FI CZ SK HU HR SI RS BA AL XK ME MK BG LT LV EE IS LU MT CY TR RU EG MA DZ TN NG KE GH ZA SA AE QA KW IQ IR AF NP LK MM TH VN ID MY PH CN JP KR AU NZ CA MX BR AR CL CO PE VE".split(" ");
+const regionNames = (() => {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; }
+})();
+const COUNTRIES = COUNTRY_CODES.map((code) => {
+  let name = code;
+  try { name = regionNames?.of(code) || code; } catch { name = code; }
+  return { code, name };
+}).sort((a, b) => a.name.localeCompare(b.name));
+
+const LANG_TO_COUNTRY: Record<string, string> = {
+  it: "IT", ur: "PK", pa: "PK", ps: "PK", sd: "PK", hi: "IN", bn: "BD",
+  es: "ES", fr: "FR", de: "DE", pt: "PT", nl: "NL", pl: "PL", ro: "RO",
+  uk: "UA", ru: "RU", tr: "TR", ar: "EG", fa: "IR", "zh-CN": "CN",
+  "zh-TW": "CN", ja: "JP", ko: "KR", id: "ID", ms: "MY", th: "TH",
+  vi: "VN", sq: "AL", hr: "HR", sr: "RS", bs: "BA", bg: "BG", el: "GR",
+  sv: "SE", no: "NO", da: "DK", fi: "FI", cs: "CZ", sk: "SK", hu: "HU",
+  sl: "SI", mk: "MK", lt: "LT", lv: "LV", et: "EE", is: "IS", mt: "MT",
+  ca: "ES", gl: "ES", eu: "ES", ne: "NP", si: "LK", my: "MM", sw: "KE",
+  am: "EG", he: "US",
+};
+
+const ID_TERMS: Record<string, { field: string; meaning: string; document: string }> = {
+  PK: {
+    field: "B-Form / CNIC",
+    meaning: "In Pakistan, a child may have a B-Form and a parent/guardian has a CNIC. Give copies only if the school officially asks.",
+    document: "Child B-Form and parent/guardian CNIC, only if asked",
+  },
+  US: {
+    field: "Social Security number (SSN)",
+    meaning: "Only write an SSN if the official school form truly requires it. Never give it to a random website or person.",
+    document: "Student ID or birth certificate if asked; SSN only if officially required",
+  },
+  GB: {
+    field: "NHS number / National Insurance number",
+    meaning: "Only give these if the school or official service asks for that exact number. Check who is asking first.",
+    document: "Student ID or passport if asked; NHS/NI number only if officially asked",
+  },
+  IN: {
+    field: "Aadhaar",
+    meaning: "Only give Aadhaar details if the school officially asks. Do not share OTP codes with anyone.",
+    document: "Student ID if asked; Aadhaar copy only if officially asked",
+  },
+};
+
+const LOCAL_SENTENCES: Record<string, { sentence: string; lang: string }> = {
+  PK: { sentence: "السلام علیکم، کیا آپ اس فارم کو بھرنے میں میری مدد کر سکتے ہیں؟ مجھے یہ حصہ سمجھ نہیں آ رہا۔", lang: "ur" },
+  ES: { sentence: "Hola, ¿puede ayudarme a completar este formulario? No entiendo esta parte.", lang: "es" },
+  FR: { sentence: "Bonjour, pouvez-vous m'aider à remplir ce formulaire ? Je ne comprends pas cette partie.", lang: "fr" },
+  DE: { sentence: "Hallo, können Sie mir helfen, dieses Formular auszufüllen? Ich verstehe diesen Teil nicht.", lang: "de" },
+  PT: { sentence: "Olá, pode ajudar-me a preencher este formulário? Não entendo esta parte.", lang: "pt" },
+  IN: { sentence: "नमस्ते, क्या आप यह फॉर्म भरने में मेरी मदद कर सकते हैं? मुझे यह हिस्सा समझ नहीं आ रहा।", lang: "hi" },
+  BD: { sentence: "আসসালামু আলাইকুম, এই ফর্মটি পূরণ করতে কি আমাকে সাহায্য করতে পারেন? এই অংশটি আমি বুঝতে পারছি না।", lang: "bn" },
+  TR: { sentence: "Merhaba, bu formu doldurmama yardım edebilir misiniz? Bu kısmı anlamıyorum.", lang: "tr" },
+  UA: { sentence: "Добрий день, чи можете допомогти мені заповнити цю форму? Я не розумію цю частину.", lang: "uk" },
+  RO: { sentence: "Bună ziua, mă puteți ajuta să completez acest formular? Nu înțeleg această parte.", lang: "ro" },
+  PL: { sentence: "Dzień dobry, czy może mi Pan/Pani pomóc wypełnić ten formularz? Nie rozumiem tej części.", lang: "pl" },
+  EG: { sentence: "مرحبًا، هل يمكنك مساعدتي في ملء هذا النموذج؟ لا أفهم هذا الجزء.", lang: "ar" },
+};
+
+function genericGuides(countryCode: string): Record<"school" | "grant" | "absence", FormGuide> {
+  const id = ID_TERMS[countryCode] || {
+    field: "National ID number",
+    meaning: "Only write an ID number if the official form asks for it. Copy it exactly from the document.",
+    document: "Student ID or passport if asked",
+  };
+  const local = LOCAL_SENTENCES[countryCode] || {
+    sentence: "Hello, can you help me fill in this form? I do not understand this part.",
+    lang: "en",
+  };
+  const base = { sentence: local.sentence, sentenceLang: local.lang, sentenceHeading: "Copy this sentence to ask for help" };
+  return {
+    school: {
+      label: "School enrolment / school office form",
+      fields: [
+        ["Full name", "Student first name and family name, exactly as on the ID document."],
+        ["Date of birth", "Day, month and year the student was born."],
+        [id.field, id.meaning, true],
+        ["Home address", "Address where the student lives now."],
+        ["Parent / guardian", "Parent or legal guardian who signs."],
+        ["Signature", "Signature. A parent/guardian signs if the student is under 18."],
+      ],
+      documents: ["Student ID or passport", id.document, "Parent/guardian ID", "Proof of address if asked", "Previous school report if asked"],
+      ...base,
+    },
+    grant: {
+      label: "Scholarship / free help form",
+      fields: [
+        ["Family income proof", "A document that shows family income, if the grant asks for it."],
+        ["Deadline", "Send the form before this date."],
+        ["Attachments", "Extra documents you must attach."],
+        ["Bank details", "Account details for payment. Check every number slowly and only give them to the official office."],
+        [id.field, id.meaning, true],
+      ],
+      documents: ["Family income proof if asked", "Student ID", id.document, "School enrolment proof", "Grades/report if asked"],
+      ...base,
+    },
+    absence: {
+      label: "Absence / late arrival note",
+      fields: [
+        ["Date", "The day of absence or late arrival."],
+        ["Reason", "Short true reason, for example illness or family reason."],
+        ["Doctor note", "Medical certificate, only if the school asks for it."],
+        ["Parent signature", "Parent/guardian signature."],
+      ],
+      documents: ["Signed note", "Doctor note if asked", "Student school diary/register if your school uses one"],
+      ...base,
+    },
+  };
+}
 
 function FormHelp() {
-  const [formType, setFormType] = useState<keyof typeof FORM_GUIDES>("school");
-  const guide = FORM_GUIDES[formType];
+  const siteLang = useSiteLanguage();
+  const [formType, setFormType] = useState<"school" | "grant" | "absence">("school");
+  const [manual, setManual] = useState(() => {
+    try { return localStorage.getItem("clearread-form-country-manual") === "1"; } catch { return false; }
+  });
+  const [country, setCountry] = useState(() => {
+    try {
+      const saved = localStorage.getItem("clearread-form-country");
+      if (saved && COUNTRY_CODES.includes(saved)) return saved;
+      const lang = localStorage.getItem("clearread-language") || "en";
+      return LANG_TO_COUNTRY[lang] || "IT";
+    } catch { return "IT"; }
+  });
+  // Follow the site language's country until the user picks a country by hand.
+  useEffect(() => {
+    if (manual) return;
+    const mapped = LANG_TO_COUNTRY[siteLang];
+    if (mapped) setCountry(mapped);
+  }, [siteLang, manual]);
+  useEffect(() => {
+    try {
+      localStorage.setItem("clearread-form-country", country);
+      localStorage.setItem("clearread-form-country-manual", manual ? "1" : "0");
+    } catch { /* ignore */ }
+  }, [country, manual]);
+
+  const countryName = COUNTRIES.find((c) => c.code === country)?.name || country;
+  const guides = country === "IT" ? ITALY_GUIDES : genericGuides(country);
+  const guide = guides[formType];
+  const [countryQuery, setCountryQuery] = useState("");
+  const countryMatches = COUNTRIES.filter((c) =>
+    c.name.toLowerCase().includes(countryQuery.trim().toLowerCase()),
+  ).slice(0, 8);
+
   return (
     <SectionShell
       icon={<FileCheck2 size={28} aria-hidden="true" />}
       title="Form Help"
-      intro="Understand school forms step by step. Choose the form type, prepare documents, then copy a simple sentence to ask for help."
+      intro="Understand school forms step by step. Choose your country first, so you only see fields and documents for that country, then prepare documents and copy a simple sentence to ask for help."
     >
-      <label className="block max-w-xl text-base font-semibold">
-        Form type
-        <select
-          value={formType}
-          onChange={(event) => setFormType(event.target.value as keyof typeof FORM_GUIDES)}
-          className="mt-2 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg"
-        >
-          {Object.entries(FORM_GUIDES).map(([value, item]) => (
-            <option key={value} value={value}>
-              {item.label}
-            </option>
+      <div className="flex flex-wrap items-end gap-4">
+        <label className="block w-full max-w-xl text-base font-semibold">
+          Country
+          <input
+            value={countryQuery}
+            onChange={(event) => {
+              setCountryQuery(event.target.value);
+              const exact = COUNTRIES.find(
+                (c) => c.name.toLowerCase() === event.target.value.trim().toLowerCase(),
+              );
+              if (exact) { setCountry(exact.code); setManual(true); }
+            }}
+            placeholder={`Search country… now: ${countryName}`}
+            aria-label="Search country"
+            className="mt-2 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg"
+          />
+        </label>
+        <label className="block w-full max-w-xl text-base font-semibold">
+          Form type
+          <select
+            value={formType}
+            onChange={(event) => setFormType(event.target.value as keyof typeof guides)}
+            className="mt-2 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg"
+          >
+            {Object.entries(guides).map(([value, item]) => (
+              <option key={value} value={value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {countryQuery.trim() && (
+        <div className="mt-3 flex max-w-xl flex-wrap gap-2" data-no-translate>
+          {countryMatches.length === 0 && (
+            <p className="text-base text-muted-foreground">No country found. Try Pakistan, Italy or Spain.</p>
+          )}
+          {countryMatches.map((c) => (
+            <button
+              key={c.code}
+              type="button"
+              onClick={() => { setCountry(c.code); setManual(true); setCountryQuery(""); }}
+              className={`min-h-11 rounded-lg border px-4 text-base font-semibold ${c.code === country ? "border-primary bg-accent" : "border-input bg-card"}`}
+            >
+              {c.name}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+      )}
+      <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">
+        Showing form help for <strong data-no-translate>{countryName}</strong>.{" "}
+        {country === "IT"
+          ? "Italian words like codice fiscale appear only because Italy is selected."
+          : "Italy-only words and documents are hidden. This is a general checklist, not legal advice — the school office decides what it really needs."}
+        {manual && (
+          <>
+            {" "}
+            <button
+              type="button"
+              className="font-bold text-primary underline"
+              onClick={() => {
+                setManual(false);
+                const mapped = LANG_TO_COUNTRY[siteLang];
+                if (mapped) setCountry(mapped);
+              }}
+            >
+              Follow my language country again
+            </button>
+          </>
+        )}
+      </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
           <h2 className="text-2xl font-bold">What the words mean</h2>
           <dl className="mt-5 space-y-4">
-            {guide.fields.map(([word, meaning]) => (
+            {guide.fields.map(([word, meaning, keepOriginal]) => (
               <div key={word} className="border-b border-border pb-4 last:border-0">
-                <dt className="text-lg font-bold" data-no-translate lang="it">{word}</dt>
+                <dt
+                  className="text-lg font-bold"
+                  {...(keepOriginal ? { "data-no-translate": true, lang: country === "IT" ? "it" : "en" } : {})}
+                >
+                  {word}
+                </dt>
                 <dd className="mt-1 text-base leading-7 text-muted-foreground">{meaning}</dd>
               </div>
             ))}
           </dl>
         </section>
         <div className="space-y-6">
-          <CheckList title="Documents to prepare" items={[...guide.documents]} />
+          <CheckList key={`${country}-${formType}`} title="Documents to prepare" items={[...guide.documents]} />
           <section className="rounded-xl border border-border bg-card p-5 sm:p-7">
-            <h2 className="text-2xl font-bold">Copy this Italian sentence</h2>
-            <p className="mt-4 text-lg leading-8" lang="it" data-no-translate>{guide.sentence}</p>
+            <h2 className="text-2xl font-bold">{guide.sentenceHeading}</h2>
+            <p
+              className="mt-4 text-lg leading-8"
+              lang={guide.sentenceLang}
+              dir={RTL_LANGS.has(guide.sentenceLang) ? "rtl" : "ltr"}
+              data-no-translate
+            >
+              {guide.sentence}
+            </p>
             <div className="mt-4">
               <CopyButton text={guide.sentence} label="Copy sentence" />
             </div>

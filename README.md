@@ -40,7 +40,7 @@ Outputs: total cost, grants + family contribution, money still needed, estimated
 
 ### Form Help
 
-Step-by-step help for school enrolment/office forms, scholarship/free-help forms and absence notes: what common Italian form words mean, documents to prepare, a copyable simple Italian sentence to ask for help, and a final check list before sending.
+Step-by-step help for school enrolment/office forms, scholarship/free-help forms and absence notes, with a searchable country selector. Italian words and documents (for example codice fiscale and ISEE) appear only when Italy is selected; other countries get a general checklist in the selected site language, a well-known local ID term with a caution where one is safe to name (for example Pakistan B-Form/CNIC), and a copyable sentence to ask for help. Changing the site language follows that language's country until the user picks a country by hand. It is a general checklist, not legal advice.
 
 ### Language Help
 
