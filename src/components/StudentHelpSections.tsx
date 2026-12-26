@@ -215,7 +215,7 @@ function GradBuddyPlan() {
       </div>
       <p className="mt-5 rounded-lg bg-secondary p-4 text-base leading-7">
         <strong>Privacy:</strong> nothing is sent until you press the button. Then these numbers,
-        including family income, go to GradBuddy to make the plan. ClearRead does not store them.
+        including family income, go to GradBuddy to make the plan. ClearStudent does not store them.
         GradBuddy says family income is used only to estimate grants and is not kept in the plan
         link or logs.
       </p>
@@ -491,7 +491,7 @@ function MoneyPlan() {
             "Write the total you must repay, not only the monthly payment.",
             "Check interest, fees and what happens if you pay late.",
             "Compare at least two options.",
-            "Do not sign under pressure. Take the paper home and read it in ClearRead.",
+            "Do not sign under pressure. Take the paper home and read it in ClearStudent.",
           ]}
         />
       </div>
@@ -1279,7 +1279,7 @@ function LocalHelp() {
     <SectionShell
       icon={<MapPin size={28} aria-hidden="true" />}
       title="Local Help"
-      intro="Find real help near your school without fake listings. ClearRead makes a safe search and gives you questions to ask the school office, library or Comune."
+      intro="Find real help near your school without fake listings. ClearStudent makes a safe search and gives you questions to ask the school office, library or Comune."
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">

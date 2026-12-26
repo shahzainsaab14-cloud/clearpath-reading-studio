@@ -4,13 +4,13 @@ import { ClearReadWorkspace } from "@/components/ClearReadWorkspace";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ClearRead — Read, Money Plan and Student Help" },
+      { title: "ClearStudent — Read, Money Plan and Student Help" },
       {
         name: "description",
         content:
           "Read school documents clearly, plan education costs and free help, understand forms, translate Italian school text, plan grades and find local help.",
       },
-      { property: "og:title", content: "ClearRead — Student life, made clearer" },
+      { property: "og:title", content: "ClearStudent — Student life, made clearer" },
       {
         property: "og:description",
         content:

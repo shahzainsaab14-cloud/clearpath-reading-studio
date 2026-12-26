@@ -1059,3 +1059,5 @@ textarea:focus-visible,
   .document-sheet { border-radius: 0; box-shadow: none; }
   .telemetry-bar, .clearread-hero { display: none !important; }
 }
+
+.brand-mark{background:transparent!important;box-shadow:none!important;padding:0!important;display:flex;align-items:center;justify-content:center}

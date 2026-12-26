@@ -81,12 +81,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ClearRead — Local-first reading accessibility" },
+      { title: "ClearStudent — Local-first reading accessibility" },
       {
         name: "description",
-        content: "Adapt and listen to documents privately in your browser with ClearRead.",
+        content: "Adapt and listen to documents privately in your browser with ClearStudent.",
       },
-      { property: "og:title", content: "ClearRead — Reading, made clearer" },
+      { property: "og:title", content: "ClearStudent — Reading, made clearer" },
       {
         property: "og:description",
         content: "A private reading workspace with adaptive typography and read-aloud support.",

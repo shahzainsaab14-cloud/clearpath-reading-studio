@@ -1,8 +1,8 @@
-# ClearRead
+# ClearStudent
 
 **Division: Middle/High School Division**
 
-ClearRead turns dense PDFs and pasted text into calm, readable pages directly in the browser, then helps students with the next school-life problems around those documents: money, forms, language, grades and local help. The home hero says this in two simple lines, with **Start reading** and **Plan my money** calls to action, so a first-time visitor knows what the app does immediately. The interface uses one calm teal system across the header, section top bar, cards, inputs and buttons, with larger tap targets and a clean mobile layout.
+ClearStudent turns dense PDFs and pasted text into calm, readable pages directly in the browser, then helps students with the next school-life problems around those documents: money, forms, language, grades and local help. The home hero says this in two simple lines, with **Start reading** and **Plan my money** calls to action, so a first-time visitor knows what the app does immediately. The interface uses one calm teal system across the header, section top bar, cards, inputs and buttons, with larger tap targets and a clean mobile layout.
 
 - Live demo: https://clearpath-reading-studio.vercel.app/
 - Source code: https://github.com/shahzainsaab14-cloud/clearpath-reading-studio
@@ -12,7 +12,7 @@ ClearRead turns dense PDFs and pasted text into calm, readable pages directly in
 
 Cosmo Hacks 2026 theme is **Tech for Student & Community Life**: solving a local problem in school or community.
 
-In my school, students and families receive dense PDFs, circulars, forms and cost information that are hard to read and hard to act on, especially for readers with dyslexia, ADHD or visual fatigue, and for families who do not read Italian easily. ClearRead solves this local school problem in one simple top bar:
+In my school, students and families receive dense PDFs, circulars, forms and cost information that are hard to read and hard to act on, especially for readers with dyslexia, ADHD or visual fatigue, and for families who do not read Italian easily. ClearStudent solves this local school problem in one simple top bar:
 
 **Read | Money Plan | Form Help | Language Help | Grade Plan | Local Help**
 
@@ -26,7 +26,7 @@ In my school, students and families receive dense PDFs, circulars, forms and cos
 - Readability metrics: word count, average sentence length, estimated reading time and Flesch–Kincaid grade.
 - Local neural read-aloud with Kokoro voices `am_michael`, `af_bella` and `bf_emma`: WebGPU uses `q4f16`, WASM uses `q8`. First play downloads the voice once, so it may take a little time; after that it starts faster.
 - Print / Save PDF export for the adapted document.
-- Documents stay on the user's device and are not uploaded to a ClearRead backend.
+- Documents stay on the user's device and are not uploaded to a ClearStudent backend.
 
 ### Money Plan
 
@@ -36,7 +36,7 @@ Inputs: years of study, yearly tuition/fees, yearly living/books/transport, year
 
 Outputs: total cost, grants + family contribution, money still needed, estimated loan monthly payment, a simple verdict, a free-help checklist and a before-any-loan checklist.
 
-**GradBuddy API:** Money Plan also uses the real GradBuddy Plan API. The student enters a US college name/ID, major, US state, family income and optional family/work contributions, then presses **Get GradBuddy Plan**. ClearRead sends `POST https://plan.gradbuddy.io/v1/plan` with `partner: "clearread"` from the browser; no API key or payment is needed. ClearRead shows GradBuddy's explanation, estimated yearly cost/grants, total borrowed, suggested monthly payment and the signed `link.url` to the full plan. Family income is sent to GradBuddy only after that button press and is not stored by ClearRead; GradBuddy states it is used only to estimate grants and is not kept in the response, share link or logs. If GradBuddy errors or times out, ClearRead says so honestly and the local calculator above still works.
+**GradBuddy API:** Money Plan also uses the real GradBuddy Plan API. The student enters a US college name/ID, major, US state, family income and optional family/work contributions, then presses **Get GradBuddy Plan**. ClearStudent sends `POST https://plan.gradbuddy.io/v1/plan` with `partner: "clearread"` from the browser; no API key or payment is needed. ClearStudent shows GradBuddy's explanation, estimated yearly cost/grants, total borrowed, suggested monthly payment and the signed `link.url` to the full plan. Family income is sent to GradBuddy only after that button press and is not stored by ClearStudent; GradBuddy states it is used only to estimate grants and is not kept in the response, share link or logs. If GradBuddy errors or times out, ClearStudent says so honestly and the local calculator above still works.
 
 ### Form Help
 
@@ -52,17 +52,17 @@ Choose your country (shared with Form Help), paste school text and translate it 
 
 ### Grade Plan
 
-Enter Italian school grades from 0 to 10, choose a target average and how many future grades are coming. ClearRead shows the current average and the average needed in the next grades, including when the target is impossible with that many grades.
+Enter Italian school grades from 0 to 10, choose a target average and how many future grades are coming. ClearStudent shows the current average and the average needed in the next grades, including when the target is impossible with that many grades.
 
 ### Local Help
 
-Search guidance for free books, study places/libraries, school meals, transport discounts and scholarship/Comune help. ClearRead builds a real search from the student's city/area and gives copyable Italian questions for the school office, library or Comune. It does not invent fake local listings.
+Search guidance for free books, study places/libraries, school meals, transport discounts and scholarship/Comune help. ClearStudent builds a real search from the student's city/area and gives copyable Italian questions for the school office, library or Comune. It does not invent fake local listings.
 
 ## Privacy
 
 - Reader documents and PDFs stay on the device.
 - Local Money Plan, form, grade and local-help checklists run locally.
-- GradBuddy plan numbers, including family income, are sent to GradBuddy only after the user presses **Get GradBuddy Plan**; ClearRead does not store them.
+- GradBuddy plan numbers, including family income, are sent to GradBuddy only after the user presses **Get GradBuddy Plan**; ClearStudent does not store them.
 - Language Help text is sent to the free MyMemory translator only after the user presses Translate.
 
 ## Tech stack
@@ -84,7 +84,7 @@ npm run dev
 
 ## AI Disclosure
 
-AI tools were used and are disclosed here. Lovable was used to scaffold and iterate on the original React interface and client-side modules from structured prompts. Pulsar / Muse assistance was used to implement and verify later authorised changes, including the student-help top-bar expansion. SHAHZAIN directed the project, chose the sections, tested the result and made product decisions. ClearRead itself is not an AI summariser; reading documents are processed locally in the browser, and Language Help uses the disclosed MyMemory translation API only when the user presses Translate.
+AI tools were used and are disclosed here. Lovable was used to scaffold and iterate on the original React interface and client-side modules from structured prompts. Pulsar / Muse assistance was used to implement and verify later authorised changes, including the student-help top-bar expansion. SHAHZAIN directed the project, chose the sections, tested the result and made product decisions. ClearStudent itself is not an AI summariser; reading documents are processed locally in the browser, and Language Help uses the disclosed MyMemory translation API only when the user presses Translate.
 
 
 ## Site-wide language

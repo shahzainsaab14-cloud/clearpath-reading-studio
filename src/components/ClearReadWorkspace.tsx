@@ -737,12 +737,15 @@ export function ClearReadWorkspace() {
               <Menu size={17} />
             </button>
             <div className="brand-mark shrink-0" aria-hidden="true">
-              <span />
-              <span />
-              <span />
+              <svg viewBox="0 0 48 48" width="36" height="36" role="img" aria-label="ClearStudent logo">
+                <rect width="48" height="48" rx="11" fill="#0F766E" />
+                <path d="M24 14c-3-2.6-7-3.6-12-3v21c5-.6 9 .4 12 3 3-2.6 7-3.6 12-3V11c-5-.6-9 .4-12 3Z" fill="#FFFFFF" />
+                <path d="M24 14v21" stroke="#0F766E" strokeWidth="2" />
+                <path d="m18.5 24 3.6 3.6L30 19.5" fill="none" stroke="#0F766E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </div>
             <div className="min-w-0">
-              <div className="truncate text-[17px] font-bold tracking-[-0.035em]">ClearRead</div>
+              <div className="truncate text-[17px] font-bold tracking-[-0.035em]">ClearStudent</div>
               <div className="hidden text-[9px] font-semibold uppercase tracking-[0.15em] text-muted-foreground sm:block">
                 Reading workspace
               </div>
@@ -767,13 +770,13 @@ export function ClearReadWorkspace() {
         </div>
       </header>
 
-      <section className="clearread-hero print:hidden" aria-label="What ClearRead does">
+      <section className="clearread-hero print:hidden" aria-label="What ClearStudent does">
         <div className="clearread-hero-inner">
           <div className="clearread-hero-copy">
             <p className="clearread-hero-eyebrow">For students who find reading hard</p>
             <h1 className="clearread-hero-title">Student life, made clear.</h1>
             <p className="clearread-hero-text">
-              ClearRead makes school documents easy to read — for dyslexia, ADHD, tired eyes, or
+              ClearStudent makes school documents easy to read — for dyslexia, ADHD, tired eyes, or
               any student who finds reading hard. It also helps with education money, forms,
               language, grades and local help — in 113 languages.
             </p>
@@ -817,7 +820,7 @@ export function ClearReadWorkspace() {
       <nav
         id="student-sections"
         className="student-topbar print:hidden"
-        aria-label="ClearRead student sections"
+        aria-label="ClearStudent student sections"
       >
         <div className="student-topbar-inner">
           {STUDENT_SECTIONS.map((section) => (
@@ -839,7 +842,7 @@ export function ClearReadWorkspace() {
       </nav>
 
       {studentSection === "home" ? (
-        <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearRead can do">
+        <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearStudent can do">
           <h2 className="text-2xl font-bold tracking-tight">Everything in one place</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Pick what you need. Each part is simple: read documents, plan money, understand
