@@ -278,23 +278,49 @@ function coreTranslation(lang: string, text: string) {
   return i >= 0 ? CORE[lang]?.[i] : undefined;
 }
 
+// Free no-key translation providers, rotated on failure/quota. Core
+// dictionary + localStorage cache run first, so providers are only hit
+// once per language. No paid/key APIs. Direct Google endpoint not used.
+const LINGVA = ["lingva.ml","translate.igna.wtf","translate.plausibility.cloud","lingva.lunar.icu","translate.projectsegfau.lt","translate.dr460nf1r3.org","lingva.garudalinux.org","translate.jae.fi"];
+const LIBRE = ["translate.argosopentech.com","translate.terraprint.co","lt.vern.cc","translate.foxhaven.cyou","trans.zillyhuhn.com","libretranslate.pussthecat.org","translate.fedilab.app","translate.api.skitzen.com"];
+const deadProviders = new Set<string>();
+async function fetchTimeout(url: string, init?: RequestInit) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 7000);
+  try { return await fetch(url, { ...init, signal: c.signal }); } finally { clearTimeout(t); }
+}
+async function providerTranslate(lang: string, q: string): Promise<string | null> {
+  const tries: Array<[string, () => Promise<string | null>]> = [];
+  for (const h of LINGVA) tries.push([`lingva:${h}`, async () => {
+    const r = await fetchTimeout(`https://${h}/api/v1/en/${encodeURIComponent(lang)}/${encodeURIComponent(q)}`);
+    if (!r.ok) return null; const d = await r.json(); return d?.translation || null;
+  }]);
+  for (const h of LIBRE) tries.push([`libre:${h}`, async () => {
+    const r = await fetchTimeout(`https://${h}/translate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q, source: "en", target: lang, format: "text" }) });
+    if (!r.ok) return null; const d = await r.json(); return d?.translatedText || null;
+  }]);
+  tries.push(["apertium", async () => {
+    const r = await fetchTimeout(`https://apertium.org/apy/translate?langpair=en|${encodeURIComponent(lang)}&q=${encodeURIComponent(q)}`);
+    if (!r.ok) return null; const d = await r.json(); return d?.responseData?.translatedText || null;
+  }]);
+  for (const [name, fn] of tries) {
+    if (deadProviders.has(name)) continue;
+    try { const out = await fn(); if (out) return out; deadProviders.add(name); }
+    catch { deadProviders.add(name); }
+  }
+  return null;
+}
 async function translateBatch(lang: string, texts: string[], cache: Record<string,string>) {
   const missing = texts.filter((t) => !coreTranslation(lang,t) && !cache[`${lang}|${t}`]);
   const chunks: string[][] = []; let cur: string[] = []; let len = 0;
-  for (const t of missing) { if (len + t.length > 1100 && cur.length) { chunks.push(cur); cur=[]; len=0; } cur.push(t); len += t.length + 6; }
+  for (const t of missing) { if (len + t.length > 900 && cur.length) { chunks.push(cur); cur=[]; len=0; } cur.push(t); len += t.length + 6; }
   if (cur.length) chunks.push(cur);
   for (const chunk of chunks) {
     let done = false;
-    try {
-      const q = chunk.join("\n@@@\n");
-      const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(lang)}&dt=t&q=${encodeURIComponent(q)}`);
-      if (r.ok) {
-        const d = await r.json();
-        const out = (d?.[0] || []).map((seg: unknown[]) => seg?.[0] || "").join("");
-        const parts = out.split(/\s*@@@\s*/);
-        if (parts.length === chunk.length) { chunk.forEach((t,i)=>{ cache[`${lang}|${t}`] = parts[i].trim(); }); done = true; }
-      }
-    } catch { /* fall through */ }
+    const out = await providerTranslate(lang, chunk.join("\n@@@\n"));
+    if (out) {
+      const parts = out.split(/\s*@@@\s*/);
+      if (parts.length === chunk.length) { chunk.forEach((t,i)=>{ cache[`${lang}|${t}`] = parts[i].trim(); }); done = true; }
+    }
     if (!done) { for (const t of chunk) await translateText(lang, t, cache); }
   }
 }
