@@ -1214,7 +1214,7 @@ export function ClearReadWorkspace() {
 
             <article className="document-sheet" data-no-translate>
               <header className="sheet-meta">
-                <span>{documentData.source}</span>
+                <span data-translate-ui>{documentData.source}</span>
                 <span data-translate-ui>{viewMode === "adaptive" ? "Adapted for comfortable reading" : "Original formatting"}</span>
               </header>
               <Collapsible data-translate-ui open={keyDetailsOpen} onOpenChange={setKeyDetailsOpen} className="border-b border-border px-6 py-3 print:hidden">
