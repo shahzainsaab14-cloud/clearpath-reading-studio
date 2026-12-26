@@ -981,7 +981,7 @@ export function ClearReadWorkspace() {
                         <FileText size={14} />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-[11px] font-semibold">{sample.title}</span>
+                        <span className="block truncate text-[11px] font-semibold" data-no-translate>{sample.title}</span>
                         <span className="mt-0.5 block text-[9px] text-muted-foreground">
                           {sample.title.includes("Exam") ? "Policies & schedules" : "Science study notes"}
                         </span>
@@ -1215,9 +1215,9 @@ export function ClearReadWorkspace() {
             <article className="document-sheet" data-no-translate>
               <header className="sheet-meta">
                 <span>{documentData.source}</span>
-                <span>{viewMode === "adaptive" ? "Adapted for comfortable reading" : "Original formatting"}</span>
+                <span data-translate-ui>{viewMode === "adaptive" ? "Adapted for comfortable reading" : "Original formatting"}</span>
               </header>
-              <Collapsible open={keyDetailsOpen} onOpenChange={setKeyDetailsOpen} className="border-b border-border px-6 py-3 print:hidden">
+              <Collapsible data-translate-ui open={keyDetailsOpen} onOpenChange={setKeyDetailsOpen} className="border-b border-border px-6 py-3 print:hidden">
                 <CollapsibleTrigger className="flex w-full items-center gap-2 text-left text-xs font-semibold">
                   <ChevronRight size={14} className={`shrink-0 ${keyDetailsOpen ? "rotate-90" : ""}`} aria-hidden="true" />
                   <span>Key Dates &amp; Requirements</span>
