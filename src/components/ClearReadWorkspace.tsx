@@ -846,6 +846,21 @@ export function ClearReadWorkspace() {
             education money, understand forms and language, check grades, or find local help — in
             113 languages.
           </p>
+          <button
+            type="button"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-base font-bold text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
+            onClick={() => {
+              setStudentSection("read");
+              setControlsOpen(false);
+              requestAnimationFrame(() =>
+                document
+                  .getElementById("reading-workspace")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+              );
+            }}
+          >
+            Read / Continue →
+          </button>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {([
               ["read", "Read", "Open a PDF or paste text and read it calmly, with clear type and read-aloud."],
