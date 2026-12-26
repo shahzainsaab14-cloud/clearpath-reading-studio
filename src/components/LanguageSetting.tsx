@@ -312,8 +312,10 @@ export function LanguageSetting() {
     const run = ++runRef.current;
     let applying = false;
     let timer: number | undefined;
+    let running = false;
+    let queued = false;
 
-    const apply = async () => {
+    const applyOnce = async () => {
       if (run !== runRef.current) return;
       const cache = loadCache();
       type Job = { get: () => string; set: (v: string) => void; source: string; captured: string };
@@ -369,7 +371,11 @@ export function LanguageSetting() {
       }
       const unique = [...new Set(jobs.map((j) => j.source.trim()))];
       const results = new Map<string, string>();
-      setBusy(true);
+      // Spinner only while a real network translation is pending. Toggling it
+      // for cached/core strings mutates the DOM, which the observer below sees
+      // as a new change and re-runs apply() forever (spinner flicker loop).
+      const needsNetwork = unique.some((t) => !coreTranslation(lang, t) && !cache[`${lang}|${t}`]);
+      if (needsNetwork) setBusy(true);
       let index = 0;
       await Promise.all(Array.from({ length: 4 }, async () => {
         while (index < unique.length && run === runRef.current) {
@@ -384,10 +390,27 @@ export function LanguageSetting() {
       applying = false;
       setBusy(false);
     };
+    // One translation run at a time; extra DOM changes queue a single rerun
+    // instead of overlapping runs toggling the spinner.
+    const apply = async () => {
+      if (running) { queued = true; return; }
+      running = true;
+      try { await applyOnce(); } finally {
+        running = false;
+        if (queued) { queued = false; void apply(); }
+      }
+    };
 
     void apply();
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((records) => {
       if (applying) return;
+      // Ignore mutations inside the language picker itself (the spinner
+      // appearing/disappearing) so it cannot retrigger translation.
+      const ownOnly = records.every((r) => {
+        const el = r.target instanceof Element ? r.target : r.target.parentElement;
+        return !!el?.closest(".language-picker");
+      });
+      if (ownOnly) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void apply(), 350);
     });
