@@ -158,7 +158,7 @@ function BionicText({ text }: { text: string }) {
 }
 
 export function ClearReadWorkspace() {
-  const [studentSection, setStudentSection] = useState<StudentSection>("read");
+  const [studentSection, setStudentSection] = useState<StudentSection | "home">("home");
   const [documentData, setDocumentData] = useState<ReadingDocument>(
     SAMPLE_DOCUMENTS[0]!,
   );
@@ -771,7 +771,7 @@ export function ClearReadWorkspace() {
         <div className="clearread-hero-inner">
           <div className="clearread-hero-copy">
             <p className="clearread-hero-eyebrow">For students and families</p>
-            <h1 className="clearread-hero-title">School documents, made clear.</h1>
+            <h1 className="clearread-hero-title">Student life, made clear.</h1>
             <p className="clearread-hero-text">
               ClearRead helps students read dense school documents in a calm, clear page. It also
               helps plan education money with GradBuddy, understand forms and language, check
@@ -838,7 +838,41 @@ export function ClearReadWorkspace() {
         </div>
       </nav>
 
-      {studentSection !== "read" ? (
+      {studentSection === "home" ? (
+        <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearRead can do">
+          <h2 className="text-2xl font-bold tracking-tight">Everything in one place</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            ClearRead is not only for reading. Pick what you need: read school documents, plan
+            education money, understand forms and language, check grades, or find local help — in
+            113 languages.
+          </p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {([
+              ["read", "Read", "Open a PDF or paste text and read it calmly, with clear type and read-aloud."],
+              ["money", "Money Plan", "Plan education costs, grants and loans, with a real GradBuddy plan for US colleges."],
+              ["form", "Form Help", "Understand school forms step by step, with the right fields for your country."],
+              ["language", "Language Help", "Translate school text and learn school words in your language."],
+              ["grade", "Grade Plan", "See your average and what mark you need to reach your target."],
+              ["local", "Local Help", "Find free books, study places, food help and questions to ask near you."],
+            ] as Array<[StudentSection, string, string]>).map(([id, title, text]) => (
+              <button
+                key={id}
+                type="button"
+                className="rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                onClick={() => {
+                  if (id !== "read") stopSpeech();
+                  setStudentSection(id);
+                  setControlsOpen(false);
+                }}
+              >
+                <span className="text-base font-bold">{title}</span>
+                <span className="mt-2 block text-sm leading-6 text-muted-foreground">{text}</span>
+                <span className="mt-4 block text-sm font-semibold text-primary">Open {title} →</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : studentSection !== "read" ? (
         <StudentHelpSection section={studentSection} />
       ) : (
         <>
