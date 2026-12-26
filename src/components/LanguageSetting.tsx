@@ -285,7 +285,7 @@ const LINGVA = ["lingva.ml","translate.igna.wtf","translate.plausibility.cloud",
 const LIBRE = ["translate.argosopentech.com","translate.terraprint.co","lt.vern.cc","translate.foxhaven.cyou","trans.zillyhuhn.com","libretranslate.pussthecat.org","translate.fedilab.app","translate.api.skitzen.com"];
 const deadProviders = new Set<string>();
 async function fetchTimeout(url: string, init?: RequestInit) {
-  const c = new AbortController(); const t = setTimeout(() => c.abort(), 7000);
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000);
   try { return await fetch(url, { ...init, signal: c.signal }); } finally { clearTimeout(t); }
 }
 async function providerTranslate(lang: string, q: string): Promise<string | null> {
@@ -302,10 +302,15 @@ async function providerTranslate(lang: string, q: string): Promise<string | null
     const r = await fetchTimeout(`https://apertium.org/apy/translate?langpair=en|${encodeURIComponent(lang)}&q=${encodeURIComponent(q)}`);
     if (!r.ok) return null; const d = await r.json(); return d?.responseData?.translatedText || null;
   }]);
-  for (const [name, fn] of tries) {
-    if (deadProviders.has(name)) continue;
-    try { const out = await fn(); if (out) return out; deadProviders.add(name); }
-    catch { deadProviders.add(name); }
+  const alive = tries.filter(([name]) => !deadProviders.has(name));
+  for (let i = 0; i < alive.length; i += 4) {
+    const group = alive.slice(i, i + 4);
+    const results = await Promise.all(group.map(async ([name, fn]) => {
+      try { const out = await fn(); if (!out) deadProviders.add(name); return out; }
+      catch { deadProviders.add(name); return null; }
+    }));
+    const hit = results.find(Boolean);
+    if (hit) return hit;
   }
   return null;
 }
