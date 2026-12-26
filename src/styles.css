@@ -949,7 +949,9 @@ h1, h2 {
   color: var(--foreground);
   transform: translateY(-1px);
 }
-.student-topbar-button[aria-current="page"] {
+.student-topbar-button[aria-current="page"],
+.student-topbar-button[aria-current="page"]:hover {
+  background: var(--primary);
   box-shadow: 0 8px 20px oklch(0.511 0.096 187 / 28%);
   color: var(--primary-foreground);
 }
