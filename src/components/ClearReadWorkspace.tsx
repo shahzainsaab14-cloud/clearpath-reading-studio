@@ -724,7 +724,7 @@ export function ClearReadWorkspace() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="app-header print:hidden">
-        <div className="flex h-full items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="flex h-full min-w-0 items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -751,7 +751,7 @@ export function ClearReadWorkspace() {
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+          <div className="flex min-w-0 shrink items-center gap-2 sm:gap-5">
             <LanguageSetting />
             <div className="hidden items-center gap-2 text-[11px] font-medium text-muted-foreground md:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
