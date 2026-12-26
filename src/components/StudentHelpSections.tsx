@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, isBadTranslation } from "./LanguageSetting";
+import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, freeTranslate, isBadTranslation } from "./LanguageSetting";
 import {
   BookOpenText,
   Calculator,
@@ -757,7 +757,7 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
         />
       </label>
       {query.trim() && (
-        <div className="mt-3 flex max-w-xl flex-wrap gap-2" data-no-translate>
+        <div className="mt-3 flex max-w-xl flex-wrap gap-2">
           {matches.length === 0 && (
             <p className="text-base text-muted-foreground">No country found. Try Pakistan, Italy or Spain.</p>
           )}
@@ -765,10 +765,11 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
             <button
               key={c.code}
               type="button"
+              data-no-translate
               onClick={() => { onPick(c.code); setQuery(""); }}
               className={`min-h-11 rounded-lg border px-4 text-base font-semibold ${c.code === country ? "border-primary bg-accent" : "border-input bg-card"}`}
             >
-              {c.name}
+              {countryLabelFor(c.code, siteLang)}
             </button>
           ))}
         </div>
@@ -1053,24 +1054,17 @@ function LanguageHelp() {
     try {
       const translated: string[] = [];
       for (const chunk of splitForTranslation(clean)) {
-        const params = new URLSearchParams({ q: chunk, langpair: `${source}|${target}` });
-        const response = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`);
-        if (!response.ok) throw new Error("Translator did not answer");
-        const data = (await response.json()) as {
-          responseData?: { translatedText?: string };
-          responseStatus?: number | string;
-        };
-        const translatedText = data.responseData?.translatedText;
-        if (!translatedText || Number(data.responseStatus) >= 400) {
-          throw new Error("Translator limit or error");
-        }
+        // Free no-key chain first (Lingva/Libre/Apertium), MyMemory last,
+        // so one daily limit does not kill the whole translation.
+        const translatedText = await freeTranslate(source, target, chunk);
+        if (!translatedText) throw new Error("Translator busy");
         translated.push(translatedText);
       }
       setResult(translated.join(" "));
       setStatus("Done. Check important dates and numbers with the school office.");
     } catch {
       setStatus(
-        "Free translator could not answer or reached its daily limit. Use the school-word list below, or open the text in another translator.",
+        "Translator is busy today. Try again later, or use the school words below.",
       );
     } finally {
       setLoading(false);
@@ -1083,7 +1077,7 @@ function LanguageHelp() {
     <SectionShell
       icon={<Languages size={28} aria-hidden="true" />}
       title="Language Help"
-      intro="Choose your country, paste school text and translate it into your selected language. School words follow your country — Italian words appear only if you choose Italy. Translation uses the free MyMemory API only when you press Translate."
+      intro="Choose your country, paste school text and translate it into your selected language. School words follow your country — Italian words appear only if you choose Italy. Translation uses free translator services only when you press Translate."
     >
       <CountryPicker country={country} siteLang={siteLang} onPick={pickCountry} />
       <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">

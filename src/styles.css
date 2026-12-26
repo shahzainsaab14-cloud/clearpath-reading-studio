@@ -239,7 +239,15 @@ textarea:focus-visible,
 
 #student-sections,
 #reading-workspace {
-  scroll-margin-top: 132px;
+  scroll-margin-top: 150px;
+}
+.clearread-hero,
+.help-card,
+section[id] {
+  scroll-margin-top: 150px;
+}
+h1, h2 {
+  scroll-margin-top: 150px;
 }
 
 @media (max-width: 760px) {

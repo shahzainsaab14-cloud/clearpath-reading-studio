@@ -271,8 +271,39 @@ it:{"Privacy: your pasted text is sent to MyMemory only after you press Translat
 ur:{"Privacy: your pasted text is sent to MyMemory only after you press Translate. Do not paste passwords or private documents. Free use has a daily limit.": "رازداری: آپ کا چسپاں کردہ متن صرف ترجمہ دبانے کے بعد MyMemory کو بھیجا جاتا ہے۔ پاس ورڈ یا نجی دستاویزات چسپاں نہ کریں۔ مفت استعمال کی روزانہ حد ہے۔", "National ID number if asked": "قومی شناختی نمبر اگر مانگیں", "Open →": "کھولیں ←", "Economics": "معاشیات", "Student help": "طلبہ کی مدد", "Two ways:": "دو طریقے:", "Your numbers": "آپ کے اعداد", "Simple result": "آسان نتیجہ", "Total cost": "کل لاگت", "Grants + family": "وظائف + خاندان", "Money still needed": "ابھی درکار رقم", "Loan monthly payment": "قرض کی ماہانہ قسط", "Education cost inputs": "تعلیمی لاگت کی تفصیل", "Tuition and fees each year": "ہر سال فیس", "Living, books and transport each year": "ہر سال رہائش، کتابیں اور سفر", "Grants and scholarships each year": "ہر سال وظائف اور مدد", "Family can pay each year": "خاندان ہر سال دے سکتا ہے", "Loan you may take": "قرض جو آپ لے سکتے ہیں", "Loan interest": "قرض کا سود", "Years to repay loan": "قرض واپس کرنے کے سال", "Free help checklist": "مفت مدد کی فہرست", "Ask the school office about fee discounts and payment in parts.": "اسکول دفتر سے فیس رعایت اور قسطوں میں ادائیگی پوچھیں۔", "Search scholarships for your city, region, school and family income.": "اپنے شہر، علاقے، اسکول اور خاندانی آمدنی کے لیے وظائف تلاش کریں۔", "Ask about free or cheaper books, transport pass and school meals.": "مفت یا سستی کتابیں، ٹرانسپورٹ پاس اور اسکول کھانا پوچھیں۔", "Check deadlines and documents for every grant.": "ہر مدد کی آخری تاریخ اور دستاویزات دیکھیں۔", "Ask a teacher or school counsellor to check your plan.": "استاد یا اسکول مشیر سے اپنا منصوبہ چیک کروائیں۔", "Before any loan": "کسی قرض سے پہلے", "Write the total you must repay, not only the monthly payment.": "کل واپس کرنے والی رقم لکھیں، صرف ماہانہ قسط نہیں۔", "Check interest, fees and what happens if you pay late.": "سود، فیس اور دیر سے ادائیگی پر کیا ہوگا دیکھیں۔", "Compare at least two options.": "کم از کم دو آپشنز کا موازنہ کریں۔", "Do not sign under pressure. Take the paper home and read it in ClearStudent.": "دباؤ میں دستخط نہ کریں۔ کاغذ گھر لے جائیں اور ClearStudent میں پڑھیں۔", "Good plan: grants and family money cover the full cost. Keep checking free help every year.": "اچھا منصوبہ: وظائف اور خاندان پورا خرچ پورا کرتے ہیں۔ ہر سال مفت مدد دیکھتے رہیں۔", "Possible plan: the loan covers the gap. Check the monthly payment is safe before you sign.": "ممکن منصوبہ: قرض کمی پوری کرتا ہے۔ دستخط سے پہلے ماہانہ قسط محفوظ ہے یا نہیں دیکھیں۔", "Real GradBuddy plan (US colleges)": "اصل GradBuddy منصوبہ (امریکی کالج)", "GradBuddy student loan plan": "GradBuddy طلبہ قرض منصوبہ", "College name or ID": "کالج کا نام یا ID", "Major": "مضمون", "US state": "امریکی ریاست", "Family income each year": "خاندانی آمدنی ہر سال", "Family can pay each year (optional)": "خاندان ہر سال دے سکتا ہے (اختیاری)", "Student work can pay each year (optional)": "طالب علم کا کام ہر سال (اختیاری)", "Making your GradBuddy plan…": "آپ کا GradBuddy منصوبہ بن رہا ہے…", "Get GradBuddy Plan": "GradBuddy منصوبہ حاصل کریں", "This can take a few seconds. GradBuddy is solving the loan plan.": "چند سیکنڈ لگ سکتے ہیں۔ GradBuddy قرض منصوبہ بنا رہا ہے۔", "Estimated cost each year": "ہر سال اندازاً لاگت", "Estimated grants each year": "ہر سال اندازاً وظائف", "Total borrowed": "کل قرض", "Suggested monthly payment": "تجویز کردہ ماہانہ قسط", "Open my full GradBuddy plan": "میرا مکمل GradBuddy منصوبہ کھولیں", "Privacy:": "رازداری:", "Copy": "کاپی کریں", "Copied": "کاپی ہو گیا", "Form type": "فارم کی قسم", "Showing form help for": "فارم مدد برائے", "Follow my language country again": "میری زبان کے ملک کو دوبارہ فالو کریں", "What the words mean": "الفاظ کا مطلب", "Documents to prepare": "تیار کرنے والے دستاویزات", "Copy sentence": "جملہ کاپی کریں", "Copy this sentence to ask for help": "مدد مانگنے کے لیے یہ جملہ کاپی کریں", "Copy this Italian sentence": "یہ اطالوی جملہ کاپی کریں", "Search country…": "ملک تلاش کریں…", "Search country": "ملک تلاش کریں", "No country found. Try Pakistan, Italy or Spain.": "کوئی ملک نہیں ملا۔ پاکستان، اٹلی یا اسپین آزمائیں۔", "Understand school forms step by step. Choose your country first, so you only see fields and documents for that country, then prepare documents and copy a simple sentence to ask for help.": "اسکول فارم قدم بہ قدم سمجھیں۔ پہلے اپنا ملک چنیں، تاکہ صرف اس ملک کے خانے اور دستاویزات نظر آئیں، دستاویزات تیار کریں اور مدد کے لیے آسان جملہ کاپی کریں۔", "Italian words like codice fiscale appear only because Italy is selected.": "codice fiscale جیسے اطالوی الفاظ صرف اس لیے ہیں کہ اٹلی منتخب ہے۔", "Italy-only words and documents are hidden. This is a general checklist, not legal advice — the school office decides what it really needs.": "صرف اٹلی کے الفاظ اور دستاویزات چھپے ہیں۔ یہ عام فہرست ہے، قانونی مشورہ نہیں — اسکول دفتر فیصلہ کرتا ہے اصل میں کیا چاہیے۔", "Read the deadline first.": "پہلے آخری تاریخ پڑھیں۔", "Fill names and numbers slowly.": "نام اور نمبر آہستہ لکھیں۔", "Check every document is attached.": "دیکھیں ہر دستاویز منسلک ہے۔", "Take a photo/copy before you send it.": "بھیجنے سے پہلے تصویر/کاپی لیں۔", "School enrolment / school office form": "داخلہ / اسکول دفتر فارم", "Scholarship / free help form": "وظیفہ / مفت مدد فارم", "Absence / late arrival note": "غیر حاضری / دیر سے آنے کا نوٹ", "Student first name and family name.": "طالب علم کا پہلا نام اور خاندانی نام۔", "Student first name and family name, exactly as on the ID document.": "پہلا نام اور خاندانی نام، بالکل شناختی دستاویز جیسا۔", "Full name": "مکمل نام", "Home address": "گھر کا پتہ", "Home address where the student officially lives.": "پتہ جہاں طالب علم سرکاری طور پر رہتا ہے۔", "Address where the student lives now.": "پتہ جہاں طالب علم اب رہتا ہے۔", "Parent / guardian": "والدین / سرپرست", "Parent or legal guardian who signs.": "والد یا قانونی سرپرست جو دستخط کرتا ہے۔", "Parent/guardian signature.": "والدین/سرپرست کے دستخط۔", "Signature": "دستخط", "Signature. A parent/guardian signs if the student is under 18.": "دستخط۔ اگر طالب علم 18 سے کم ہے تو والدین/سرپرست دستخط کرتے ہیں۔", "Date of birth": "تاریخ پیدائش", "Day, month and year the student was born.": "طالب علم کی پیدائش کا دن، مہینہ اور سال۔", "Deadline": "آخری تاریخ", "Deadline. Send the form before this date.": "آخری تاریخ۔ فارم اس تاریخ سے پہلے بھیجیں۔", "Send the form before this date.": "فارم اس تاریخ سے پہلے بھیجیں۔", "Attachments": "منسلکات", "Extra documents you must attach.": "اضافی دستاویزات جو منسلک کرنے ہیں۔", "Bank details": "بینک تفصیلات", "Bank account code for payment. Check every number slowly.": "ادائیگی کے لیے بینک اکاؤنٹ کوڈ۔ ہر نمبر آہستہ دیکھیں۔", "Account details for payment. Check every number slowly and only give them to the official office.": "ادائیگی کے لیے اکاؤنٹ تفصیلات۔ ہر نمبر آہستہ دیکھیں اور صرف سرکاری دفتر کو دیں۔", "Family income proof": "خاندانی آمدنی کا ثبوت", "A document that shows family income, if the grant asks for it.": "دستاویز جو خاندانی آمدنی دکھائے، اگر مدد مانگے۔", "Family income document used for many discounts and grants in Italy.": "آمدنی دستاویز جو اٹلی میں کئی رعایتوں اور مدد کے لیے استعمال ہوتی ہے۔", "A signed statement that your information is true.": "دستخط شدہ بیان کہ آپ کی معلومات سچ ہیں۔", "Italian tax code. Copy it exactly from the card/document.": "اطالوی ٹیکس کوڈ۔ کارڈ/دستاویز سے بالکل ویسا لکھیں۔", "Student ID or passport": "طالب علم شناخت یا پاسپورٹ", "Student ID or passport if asked": "شناخت یا پاسپورٹ اگر مانگیں", "Student ID": "طالب علم شناخت", "Parent/guardian ID": "والدین/سرپرست شناخت", "Proof of address if asked": "پتے کا ثبوت اگر مانگیں", "Previous school report if asked": "پچھلی اسکول رپورٹ اگر مانگیں", "ISEE document": "ISEE دستاویز", "Student ID and codice fiscale": "شناخت اور codice fiscale", "School enrolment proof": "داخلے کا ثبوت", "Grades/report if asked": "نمبر/رپورٹ اگر مانگیں", "Bank IBAN if payment is by bank": "بینک IBAN اگر ادائیگی بینک سے ہو", "Family income proof if asked": "آمدنی ثبوت اگر مانگیں", "Signed note": "دستخط شدہ نوٹ", "Doctor certificate if asked": "ڈاکٹر سرٹیفکیٹ اگر مانگیں", "Doctor certificate, only if the school asks for it.": "ڈاکٹر سرٹیفکیٹ، صرف اگر اسکول مانگے۔", "Medical certificate, only if the school asks for it.": "طبی سرٹیفکیٹ، صرف اگر اسکول مانگے۔", "Doctor note": "ڈاکٹر نوٹ", "Doctor note if asked": "ڈاکٹر نوٹ اگر مانگیں", "Parent signature": "والدین کے دستخط", "Student school diary/register if your school uses one": "اسکول ڈائری/رجسٹر اگر اسکول استعمال کرتا ہے", "Date": "تاریخ", "Reason": "وجہ", "Short true reason, for example illness or family reason.": "مختصر سچی وجہ، مثلاً بیماری یا خاندانی وجہ۔", "The day of absence or late arrival.": "غیر حاضری یا دیر سے آنے کا دن۔", "National ID number": "قومی شناختی نمبر", "Only write an ID number if the official form asks for it. Copy it exactly from the document.": "شناختی نمبر صرف تب لکھیں جب سرکاری فارم مانگے۔ دستاویز سے بالکل ویسا لکھیں۔", "School text": "اسکول متن", "Translate from": "ترجمہ از", "Translate to": "ترجمہ بہ", "Translate from language": "زبان سے ترجمہ", "Translate to language": "زبان میں ترجمہ", "Translate": "ترجمہ کریں", "Translation": "ترجمہ", "Translating…": "ترجمہ ہو رہا ہے…", "Paste school text here…": "اسکول متن یہاں چسپاں کریں…", "Paste school text first.": "پہلے اسکول متن چسپاں کریں۔", "Your translation will appear here.": "آپ کا ترجمہ یہاں نظر آئے گا۔", "Copy translation": "ترجمہ کاپی کریں", "School words found": "اسکول الفاظ ملے", "School-word glossary": "اسکول الفاظ کی لغت", "Showing school words for": "اسکول الفاظ برائے", ". This country is shared with Form Help.": "۔ یہ ملک فارم مدد کے ساتھ مشترک ہے۔", "Translator did not answer": "مترجم نے جواب نہیں دیا", "Translator limit or error": "مترجم حد یا خرابی", "Done. Check important dates and numbers with the school office.": "ہو گیا۔ اہم تاریخیں اور نمبر اسکول دفتر سے دیکھیں۔", "Your grades": "آپ کے نمبر", "Your plan": "آپ کا منصوبہ", "Grades counted:": "گنے گئے نمبر:", "Average now:": "اب اوسط:", "Target:": "ہدف:", "Target average": "ہدف اوسط", "Future grades count": "مستقبل کے نمبروں کی تعداد", "Use Italian school grades from 0 to 10. See your average now and what grade you need next.": "اطالوی اسکول نمبر 0 سے 10 استعمال کریں۔ اب اپنی اوسط دیکھیں اور اگلا کون سا نمبر چاہیے۔", "Write your grades first, for example: 6, 7, 5, 8.": "پہلے اپنے نمبر لکھیں، مثلاً: 6, 7, 5, 8۔", "You already reached the target average. Keep your grades steady.": "آپ ہدف اوسط تک پہنچ چکے ہیں۔ نمبر برقرار رکھیں۔", "Search near you": "اپنے قریب تلاش کریں", "What do you need?": "آپ کو کیا چاہیے؟", "Free school books": "مفت اسکول کتابیں", "Free study place / library": "مفت مطالعہ جگہ / لائبریری", "School meals help": "اسکول کھانے کی مدد", "Transport discount": "ٹرانسپورٹ رعایت", "Scholarship / Comune help": "وظیفہ / Comune مدد", "City or school area": "شہر یا اسکول علاقہ", "Search real local help": "اصل مقامی مدد تلاش کریں", "Places to ask": "پوچھنے کی جگہیں", "School office (segreteria)": "اسکول دفتر (segreteria)", "School library and public library": "اسکول لائبریری اور عوامی لائبریری", "Comune social services / education office": "Comune سماجی خدمات / تعلیمی دفتر", "Teacher or school counsellor": "استاد یا اسکول مشیر", "Local charity or community centre": "مقامی خیرات یا کمیونٹی سینٹر", "Copy question": "سوال کاپی کریں", "Italian questions to copy": "کاپی کرنے کے اطالوی سوالات", "Find real help near your school without fake listings. ClearStudent makes a safe search and gives you questions to ask the school office, library or Comune.": "جعلی فہرستوں کے بغیر اسکول کے قریب اصل مدد تلاش کریں۔ ClearStudent محفوظ تلاش کرتا ہے اور اسکول دفتر، لائبریری یا Comune کے لیے سوالات دیتا ہے۔", "Example: Varese": "مثال: Varese", "See the full school cost in simple numbers. This includes free help and scholarships, so you do not plan a loan before checking free money first.": "پورا اسکول خرچ آسان اعداد میں دیکھیں۔ اس میں مفت مدد اور وظائف شامل ہیں، تاکہ مفت رقم دیکھنے سے پہلے قرض کا منصوبہ نہ بنائیں۔", "Choose your country, paste school text and translate it into your selected language. School words follow your country — Italian words appear only if you choose Italy. Translation uses the free MyMemory API only when you press Translate.": "اپنا ملک چنیں، اسکول متن چسپاں کریں اور اپنی منتخب زبان میں ترجمہ کریں۔ اسکول الفاظ آپ کے ملک کے مطابق ہیں — اطالوی الفاظ صرف اٹلی چننے پر۔ ترجمہ مفت API صرف ترجمہ دبانے پر استعمال کرتا ہے۔", "For a US college, GradBuddy estimates costs, grants and loans, then makes a full plan. The example below is ready — press the button, or change it to your college and major.": "امریکی کالج کے لیے GradBuddy لاگت، وظائف اور قرض کا اندازہ لگا کر مکمل منصوبہ بناتا ہے۔ نیچے مثال تیار ہے — بٹن دبائیں، یا اپنے کالج اور مضمون میں بدلیں۔", "this calculator works locally for any school and any country. Below it, the real GradBuddy Plan API makes a US-college loan plan. No API key and no payment are needed.": "یہ کیلکولیٹر کسی بھی اسکول اور ملک کے لیے مقامی طور پر کام کرتا ہے۔ نیچے اصل GradBuddy API امریکی کالج قرض منصوبہ بناتی ہے۔ کوئی API کلید اور ادائیگی نہیں چاہیے۔", "Estimate only. Always read the real loan contract and ask an adult or school office before signing.": "صرف اندازہ ہے۔ دستخط سے پہلے اصل قرض معاہدہ پڑھیں اور بڑے یا اسکول دفتر سے پوچھیں۔", "Years of study": "پڑھائی کے سال", "years": "سال", "in": "میں", "Simple study plan: fix the weakest topic first, do 25 minutes, rest 5 minutes, then test yourself with 5 questions.": "آسان مطالعہ منصوبہ: پہلے کمزور موضوع ٹھیک کریں، 25 منٹ پڑھیں، 5 منٹ آرام، پھر 5 سوالات سے خود کو آزمائیں۔", "Check the official school, library or Comune page before you go. Do not pay a random website for “free” help.": "جانے سے پہلے اسکول، لائبریری یا Comune کا سرکاری صفحہ دیکھیں۔ “مفت” مدد کے لیے کسی ویب سائٹ کو ادائیگی نہ کریں۔", "Nothing is sent until you press the button. Then your college, major, state and family income go to GradBuddy to estimate grants. ClearStudent does not store them. GradBuddy says income is only for the estimate and is not kept in the link or logs.": "بٹن دبانے تک کچھ نہیں بھیجا جاتا۔ پھر کالج، مضمون، ریاست اور خاندانی آمدنی وظائف کے اندازے کے لیے GradBuddy کو جاتی ہے۔ ClearStudent انہیں محفوظ نہیں کرتا۔ GradBuddy کہتا ہے آمدنی صرف اندازے کے لیے ہے اور لنک یا لاگز میں نہیں رہتی۔"},
 };
 const PREFETCH = ["Student help","Your numbers","Simple result","Total cost","Grants + family","Money still needed","Loan monthly payment","Free help checklist","Before any loan","Real GradBuddy plan (US colleges)","Get GradBuddy Plan","Estimated cost each year","Estimated grants each year","Total borrowed","Suggested monthly payment","Open my full GradBuddy plan","Form type","What the words mean","School text","Translate from","Translate to","Translation","School words found","School-word glossary","Your grades","Your plan","Target average","Search near you","What do you need?","Free school books","Free study place / library","School meals help","Transport discount","City or school area","Search real local help","Places to ask","Copy","Copied"];
+
+const DYNAMIC_EXTRA: Record<string, Record<string,string>> = {"es": {"Pasted document": "Documento pegado", "Country": "País", "Italy": "Italia", "Pakistan": "Pakistán", "Spain": "España", "In Pakistan, a child may have a B-Form and a parent/guardian has a CNIC. Give copies only if the school officially asks.": "En Pakistán, un niño puede tener un B-Form y un padre/tutor tiene un CNIC. Da copias solo si la escuela lo pide oficialmente.", "Child B-Form and parent/guardian CNIC, only if asked": "B-Form del niño y CNIC del padre/tutor, solo si lo piden", "Translator is busy today. Try again later, or use the school words below.": "El traductor está ocupado hoy. Inténtalo más tarde o usa las palabras escolares de abajo.", "Free translator could not answer or reached its daily limit. Use the school-word list below, or open the text in another translator.": "El traductor gratuito está ocupado hoy. Inténtalo más tarde o usa las palabras escolares de abajo.", "Translating… English for now": "Traduciendo… inglés por ahora"}, "it": {"Pasted document": "Documento incollato", "Country": "Paese", "Italy": "Italia", "Pakistan": "Pakistan", "Spain": "Spagna", "In Pakistan, a child may have a B-Form and a parent/guardian has a CNIC. Give copies only if the school officially asks.": "In Pakistan, un bambino può avere un B-Form e un genitore/tutore ha un CNIC. Dai copie solo se la scuola lo chiede ufficialmente.", "Child B-Form and parent/guardian CNIC, only if asked": "B-Form del bambino e CNIC del genitore/tutore, solo se richiesto", "Translator is busy today. Try again later, or use the school words below.": "Il traduttore è occupato oggi. Riprova più tardi o usa le parole scolastiche sotto.", "Free translator could not answer or reached its daily limit. Use the school-word list below, or open the text in another translator.": "Il traduttore gratuito è occupato oggi. Riprova più tardi o usa le parole scolastiche sotto.", "Translating… English for now": "Traduzione… inglese per ora"}, "ur": {"Pasted document": "چسپاں دستاویز", "Country": "ملک", "Italy": "اٹلی", "Pakistan": "پاکستان", "Spain": "اسپین", "In Pakistan, a child may have a B-Form and a parent/guardian has a CNIC. Give copies only if the school officially asks.": "پاکستان میں بچے کے پاس B-Form ہو سکتا ہے اور والد/سرپرست کے پاس CNIC ہوتا ہے۔ نقول صرف اس وقت دیں جب اسکول سرکاری طور پر مانگے۔", "Child B-Form and parent/guardian CNIC, only if asked": "بچے کا B-Form اور والد/سرپرست کا CNIC، صرف اگر مانگا جائے", "Translator is busy today. Try again later, or use the school words below.": "مترجم آج مصروف ہے۔ بعد میں دوبارہ کوشش کریں، یا نیچے اسکول کے الفاظ استعمال کریں۔", "Free translator could not answer or reached its daily limit. Use the school-word list below, or open the text in another translator.": "مفت مترجم آج مصروف ہے۔ بعد میں دوبارہ کوشش کریں، یا نیچے اسکول کے الفاظ استعمال کریں۔", "Translating… English for now": "ترجمہ ہو رہا ہے… فی الحال انگریزی"}};
+function dynamicTranslation(lang: string, clean: string) {
+  if (DYNAMIC_EXTRA[lang]?.[clean]) return DYNAMIC_EXTRA[lang][clean];
+  let m = clean.match(/^Not covered yet: you still need (.+)\. Look for more grants, cheaper living costs, part-time work, or a smaller-cost school\.$/);
+  if (m) {
+    if (lang === "es") return `Aún no está cubierto: todavía necesitas ${m[1]}. Busca más becas, gastos más baratos, trabajo a tiempo parcial o una escuela más barata.`;
+    if (lang === "it") return `Non ancora coperto: ti mancano ancora ${m[1]}. Cerca più borse, costi più bassi, lavoro part-time o una scuola meno cara.`;
+    if (lang === "ur") return `ابھی پورا نہیں ہوا: آپ کو ابھی ${m[1]} اور چاہیے۔ مزید گرانٹس، سستے اخراجات، جز وقتی کام یا سستا اسکول تلاش کریں۔`;
+  }
+  m = clean.match(/^You need about (.+) average in the next (\d+) grade\(s\)\.$/);
+  if (m) {
+    if (lang === "es") return `Necesitas más o menos ${m[1]} de promedio en las próximas ${m[2]} notas.`;
+    if (lang === "it") return `Ti serve circa ${m[1]} di media nei prossimi ${m[2]} voti.`;
+    if (lang === "ur") return `اگلے ${m[2]} نمبروں میں آپ کو تقریباً ${m[1]} اوسط چاہیے۔`;
+  }
+  m = clean.match(/^To reach (?:an? )?average (?:of )?(.+?),? you need (?:about )?(.+) in the next (\d+) grade\(s\)\.?$/i);
+  if (m) {
+    if (lang === "es") return `Para llegar a ${m[1]} de promedio, necesitas más o menos ${m[2]} en las próximas ${m[3]} notas.`;
+    if (lang === "it") return `Per arrivare a ${m[1]} di media, ti serve circa ${m[2]} nei prossimi ${m[3]} voti.`;
+    if (lang === "ur") return `${m[1]} اوسط تک پہنچنے کے لیے اگلے ${m[3]} نمبروں میں تقریباً ${m[2]} چاہیے۔`;
+  }
+  m = clean.match(/^This target is not possible with only (\d+) more grade\(s\), because you would need (.+) average and the maximum is 10\. Add more future grades or choose a closer target\.$/);
+  if (m) {
+    if (lang === "es") return `Este objetivo no es posible con solo ${m[1]} notas más, porque necesitarías ${m[2]} de promedio y el máximo es 10. Añade más notas futuras o elige un objetivo más cercano.`;
+    if (lang === "it") return `Questo obiettivo non è possibile con solo ${m[1]} voti in più, perché ti servirebbe ${m[2]} di media e il massimo è 10. Aggiungi più voti futuri o scegli un obiettivo più vicino.`;
+    if (lang === "ur") return `یہ ہدف صرف ${m[1]} مزید نمبروں سے ممکن نہیں، کیونکہ آپ کو ${m[2]} اوسط چاہیے اور زیادہ سے زیادہ 10 ہے۔ مزید مستقبل کے نمبر شامل کریں یا قریب کا ہدف چنیں۔`;
+  }
+  return undefined;
+}
 function coreTranslation(lang: string, text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
+  const dyn = dynamicTranslation(lang, clean); if (dyn) return dyn;
   if (EXTRA[lang]?.[clean]) return EXTRA[lang][clean];
   const i = CORE_KEYS.indexOf(text.replace(/\s+/g, " ").trim() as (typeof CORE_KEYS)[number]);
   return i >= 0 ? CORE[lang]?.[i] : undefined;
@@ -288,18 +319,18 @@ async function fetchTimeout(url: string, init?: RequestInit) {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000);
   try { return await fetch(url, { ...init, signal: c.signal }); } finally { clearTimeout(t); }
 }
-async function providerTranslate(lang: string, q: string): Promise<string | null> {
+async function providerTranslate(lang: string, q: string, source = "en"): Promise<string | null> {
   const tries: Array<[string, () => Promise<string | null>]> = [];
   for (const h of LINGVA) tries.push([`lingva:${h}`, async () => {
-    const r = await fetchTimeout(`https://${h}/api/v1/en/${encodeURIComponent(lang)}/${encodeURIComponent(q)}`);
+    const r = await fetchTimeout(`https://${h}/api/v1/${encodeURIComponent(source)}/${encodeURIComponent(lang)}/${encodeURIComponent(q)}`);
     if (!r.ok) return null; const d = await r.json(); return d?.translation || null;
   }]);
   for (const h of LIBRE) tries.push([`libre:${h}`, async () => {
-    const r = await fetchTimeout(`https://${h}/translate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q, source: "en", target: lang, format: "text" }) });
+    const r = await fetchTimeout(`https://${h}/translate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q, source, target: lang, format: "text" }) });
     if (!r.ok) return null; const d = await r.json(); return d?.translatedText || null;
   }]);
   tries.push(["apertium", async () => {
-    const r = await fetchTimeout(`https://apertium.org/apy/translate?langpair=en|${encodeURIComponent(lang)}&q=${encodeURIComponent(q)}`);
+    const r = await fetchTimeout(`https://apertium.org/apy/translate?langpair=${encodeURIComponent(source)}|${encodeURIComponent(lang)}&q=${encodeURIComponent(q)}`);
     if (!r.ok) return null; const d = await r.json(); return d?.responseData?.translatedText || null;
   }]);
   const alive = tries.filter(([name]) => !deadProviders.has(name));
@@ -312,6 +343,20 @@ async function providerTranslate(lang: string, q: string): Promise<string | null
     const hit = results.find(Boolean);
     if (hit) return hit;
   }
+  return null;
+}
+/** Free no-key chain for Language Help: Lingva/Libre/Apertium, then MyMemory. */
+export async function freeTranslate(source: string, target: string, q: string): Promise<string | null> {
+  if (source === target) return q;
+  const viaProviders = await providerTranslate(target, q, source);
+  if (viaProviders && !isBadTranslation(target, viaProviders)) return viaProviders.trim();
+  try {
+    const r = await fetchTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q.slice(0, 480))}&langpair=${encodeURIComponent(source)}|${encodeURIComponent(target)}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    const out = d?.responseData?.translatedText;
+    if (typeof out === "string" && out.trim() && Number(d?.responseStatus) < 400 && !isBadTranslation(target, out)) return out.trim();
+  } catch { /* all free providers busy */ }
   return null;
 }
 async function translateBatch(lang: string, texts: string[], cache: Record<string,string>) {
@@ -343,7 +388,9 @@ async function translateText(lang: string, text: string, cache: Record<string, s
       cache[key] = out.trim();
       return cache[key];
     }
-  } catch { /* English fallback */ }
+  } catch { /* try providers below */ }
+  const viaProviders = await providerTranslate(lang, text);
+  if (viaProviders && !isBadTranslation(lang, viaProviders)) { cache[key] = viaProviders.trim(); return cache[key]; }
   return text;
 }
 const translatable = (s: string) => /[A-Za-z]{2,}/.test(s) && s.trim() !== "ClearStudent" && s.length < 500;
@@ -399,7 +446,12 @@ export function LanguageSetting() {
           const t = source.trim();
           if (!translatable(t)) continue;
           const hit = coreTranslation(lang, t) || cache[`${lang}|${t}`];
-          if (!hit) continue;
+          if (!hit) {
+            // No translation yet: show clean English now, never the
+            // previous language stuck on screen (e.g. Urdu -> Swahili).
+            if (saved && current === saved.applied && current !== source) textNode.nodeValue = source;
+            continue;
+          }
           const lead = source.match(/^\s*/)?.[0] || "";
           const trail = source.match(/\s*$/)?.[0] || "";
           const applied = lead + hit + trail;
@@ -416,7 +468,7 @@ export function LanguageSetting() {
             const saved = map.get(attr);
             const source = saved && current === saved.applied ? saved.source : current;
             const hit = coreTranslation(lang, source.trim()) || cache[`${lang}|${source.trim()}`];
-            if (!hit) continue;
+            if (!hit) { if (saved && current === saved.applied && current !== source) el.setAttribute(attr, source); continue; }
             map.set(attr, { source, applied: hit });
             if (el.getAttribute(attr) !== hit) el.setAttribute(attr, hit);
           }
@@ -481,11 +533,13 @@ export function LanguageSetting() {
       const results = new Map<string, string>();
       // Apply core/cached translations synchronously so opening a section
       // never flashes English first. No spinner: it caused visible flicker.
+      const missingNow = unique.some((t) => !coreTranslation(lang, t) && !cache[`${lang}|${t}`]);
+      setBusy(missingNow);
       applying = true;
       jobs.forEach((j) => {
         const t = j.source.trim();
         const hit = coreTranslation(lang, t) || cache[`${lang}|${t}`];
-        if (hit && j.get() === j.captured) j.set(hit);
+        if (j.get() === j.captured) j.set(hit || t);
       });
       applying = false;
       await translateBatch(lang, unique, cache);
@@ -493,7 +547,7 @@ export function LanguageSetting() {
       if (run !== runRef.current) { setBusy(false); return; }
       try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* cache full: ignore */ }
       applying = true;
-      jobs.forEach((j) => { if (j.get() === j.captured) j.set(results.get(j.source.trim()) || j.source.trim()); });
+      jobs.forEach((j) => { const cur = j.get(); if (cur === j.captured || cur.trim() === j.source.trim()) j.set(results.get(j.source.trim()) || j.source.trim()); });
       applying = false;
       setBusy(false);
     };
@@ -541,6 +595,7 @@ export function LanguageSetting() {
     <div data-no-translate className="language-picker relative flex shrink-0 items-center gap-1.5 text-xs font-semibold" title="Language">
       <Globe2 size={16} aria-hidden="true" />
       <span className="hidden lg:inline">{coreTranslation(lang, "Language") || "Language"}</span>
+      {busy && <span role="status" className="hidden text-[11px] text-muted-foreground md:inline">{coreTranslation(lang, "Translating… English for now") || "Translating… English for now"}</span>}
       <input
         aria-label="Language"
         role="combobox"

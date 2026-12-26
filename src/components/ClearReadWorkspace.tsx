@@ -833,6 +833,7 @@ export function ClearReadWorkspace() {
                 if (section.id !== "read") stopSpeech();
                 setStudentSection(section.id);
                 setControlsOpen(false);
+                requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
               }}
             >
               {section.label}
@@ -880,6 +881,7 @@ export function ClearReadWorkspace() {
                   if (id !== "read") stopSpeech();
                   setStudentSection(id);
                   setControlsOpen(false);
+                  requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
                 }}
               >
                 <span className="text-base font-bold">{title}</span>
