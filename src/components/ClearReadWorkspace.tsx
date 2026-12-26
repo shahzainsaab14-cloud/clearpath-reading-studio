@@ -770,12 +770,12 @@ export function ClearReadWorkspace() {
       <section className="clearread-hero print:hidden" aria-label="What ClearRead does">
         <div className="clearread-hero-inner">
           <div className="clearread-hero-copy">
-            <p className="clearread-hero-eyebrow">For students and families</p>
+            <p className="clearread-hero-eyebrow">For students who find reading hard</p>
             <h1 className="clearread-hero-title">Student life, made clear.</h1>
             <p className="clearread-hero-text">
-              ClearRead helps students read dense school documents in a calm, clear page. It also
-              helps plan education money with GradBuddy, understand forms and language, check
-              grades, and find local help — in 113 languages.
+              ClearRead makes school documents easy to read — for dyslexia, ADHD, tired eyes, or
+              any student who finds reading hard. It also helps with education money, forms,
+              language, grades and local help — in 113 languages.
             </p>
           </div>
           <div className="clearread-hero-actions">
@@ -842,9 +842,8 @@ export function ClearReadWorkspace() {
         <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearRead can do">
           <h2 className="text-2xl font-bold tracking-tight">Everything in one place</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            ClearRead is not only for reading. Pick what you need: read school documents, plan
-            education money, understand forms and language, check grades, or find local help — in
-            113 languages.
+            Pick what you need. Each part is simple: read documents, plan money, understand
+            forms, translate school words, check grades, or find free help near you.
           </p>
           <button
             type="button"
@@ -863,12 +862,12 @@ export function ClearReadWorkspace() {
           </button>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {([
-              ["read", "Read", "Open a PDF or paste text and read it calmly, with clear type and read-aloud."],
-              ["money", "Money Plan", "Plan education costs, grants and loans, with a real GradBuddy plan for US colleges."],
-              ["form", "Form Help", "Understand school forms step by step, with the right fields for your country."],
-              ["language", "Language Help", "Translate school text and learn school words in your language."],
-              ["grade", "Grade Plan", "See your average and what mark you need to reach your target."],
-              ["local", "Local Help", "Find free books, study places, food help and questions to ask near you."],
+              ["read", "Read", "Open a PDF or paste text. Read it calmly, with big clear letters and read-aloud."],
+              ["money", "Money Plan", "See how much studying costs, what free help you can get, and if a loan is safe."],
+              ["form", "Form Help", "Understand school forms step by step. See what each word means and what documents you need."],
+              ["language", "Language Help", "Translate school text into your language and learn important school words."],
+              ["grade", "Grade Plan", "Write your grades. See your average and what grade you need next."],
+              ["local", "Local Help", "Find free books, study places, food help and discounts near your school."],
             ] as Array<[StudentSection, string, string]>).map(([id, title, text]) => (
               <button
                 key={id}
@@ -882,7 +881,7 @@ export function ClearReadWorkspace() {
               >
                 <span className="text-base font-bold">{title}</span>
                 <span className="mt-2 block text-sm leading-6 text-muted-foreground">{text}</span>
-                <span className="mt-4 block text-sm font-semibold text-primary">Open {title} →</span>
+                <span className="mt-4 block text-sm font-semibold text-primary">Open →</span>
               </button>
             ))}
           </div>
