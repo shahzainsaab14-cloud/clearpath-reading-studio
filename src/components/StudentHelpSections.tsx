@@ -1218,7 +1218,7 @@ function GradePlan() {
     <SectionShell
       icon={<GraduationCap size={28} aria-hidden="true" />}
       title="Grade Plan"
-      intro="Use Italian school grades from 0 to 10. See your average now and what grade you need next."
+      intro="Use school grades from 0 to 10. See your average now and what grade you need next."
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
