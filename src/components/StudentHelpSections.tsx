@@ -632,7 +632,7 @@ function genericGuides(countryCode: string): Record<"school" | "grant" | "absenc
       fields: [
         ["Full name", "Student first name and family name, exactly as on the ID document."],
         ["Date of birth", "Day, month and year the student was born."],
-        [id.field, id.meaning, true],
+        [id.field, id.meaning, Boolean(ID_TERMS[countryCode])],
         ["Home address", "Address where the student lives now."],
         ["Parent / guardian", "Parent or legal guardian who signs."],
         ["Signature", "Signature. A parent/guardian signs if the student is under 18."],
@@ -647,7 +647,7 @@ function genericGuides(countryCode: string): Record<"school" | "grant" | "absenc
         ["Deadline", "Send the form before this date."],
         ["Attachments", "Extra documents you must attach."],
         ["Bank details", "Account details for payment. Check every number slowly and only give them to the official office."],
-        [id.field, id.meaning, true],
+        [id.field, id.meaning, Boolean(ID_TERMS[countryCode])],
       ],
       documents: ["Family income proof if asked", "Student ID", id.document, "School enrolment proof", "Grades/report if asked"],
       ...base,
