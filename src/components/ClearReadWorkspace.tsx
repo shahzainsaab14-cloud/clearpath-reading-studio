@@ -51,7 +51,7 @@ import {
   StudentHelpSection,
   type StudentSection,
 } from "@/components/StudentHelpSections";
-import { LanguageSetting, freeTranslate, initialSiteLanguage } from "@/components/LanguageSetting";
+import { LanguageSetting, TranslatePrivacyBadge, freeTranslate, initialSiteLanguage } from "@/components/LanguageSetting";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -208,7 +208,7 @@ export function ClearReadWorkspace() {
     setDocTranslation("");
     try {
       const clean = documentData.text.replace(/\s+/g, " ").trim().slice(0, 2400);
-      const chunks = clean.match(/.{1,380}(\s|$)/g) ?? [clean];
+      const chunks = clean.match(/.{1,240}(\s|$)/g) ?? [clean];
       const out: string[] = [];
       for (const chunk of chunks) {
         const translated = await freeTranslate(source, target, chunk.trim());
@@ -822,21 +822,6 @@ export function ClearReadWorkspace() {
           <div className="clearread-hero-actions">
             <button
               type="button"
-              className="clearread-hero-cta clearread-hero-cta-primary"
-              onClick={() => {
-                setStudentSection("read");
-                setControlsOpen(false);
-                requestAnimationFrame(() =>
-                  document
-                    .getElementById("reading-workspace")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                );
-              }}
-            >
-              Start reading
-            </button>
-            <button
-              type="button"
               className="clearread-hero-cta"
               onClick={() => {
                 stopSpeech();
@@ -1270,6 +1255,7 @@ export function ClearReadWorkspace() {
                 {docTranslating ? "Translating…" : "Translate this document"}
               </button>
               {docTranslateStatus && <p className="text-sm font-semibold" role="status">{docTranslateStatus}</p>}
+              <TranslatePrivacyBadge />
             </div>
             {docTranslation && (
               <section className="mx-1 mb-4 rounded-xl border border-primary/30 bg-accent p-5 print:hidden" aria-live="polite">

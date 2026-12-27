@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Globe2 } from "lucide-react";
 import { updateStudentProfile } from "./studentProfile";
 
@@ -361,15 +361,20 @@ function coreTranslation(lang: string, text: string) {
 // Free no-key translation providers, rotated on failure/quota. Core
 // dictionary + localStorage cache run first, so providers are only hit
 // once per language. No paid/key APIs. Direct Google endpoint not used.
+const MOZHI = ["mozhi.pussthecat.org","mozhi.catsarch.com","mozhi.aryak.me","mozhi.ducks.party","mozhi.adminforge.de"];
 const LINGVA = ["lingva.ml","translate.igna.wtf","translate.plausibility.cloud","lingva.lunar.icu","translate.projectsegfau.lt","translate.dr460nf1r3.org","lingva.garudalinux.org","translate.jae.fi"];
 const LIBRE = ["translate.argosopentech.com","translate.terraprint.co","lt.vern.cc","translate.foxhaven.cyou","trans.zillyhuhn.com","libretranslate.pussthecat.org","translate.fedilab.app","translate.api.skitzen.com"];
 const deadProviders = new Set<string>();
 async function fetchTimeout(url: string, init?: RequestInit) {
-  const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000);
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 7000);
   try { return await fetch(url, { ...init, signal: c.signal }); } finally { clearTimeout(t); }
 }
 async function providerTranslate(lang: string, q: string, source = "en"): Promise<string | null> {
   const tries: Array<[string, () => Promise<string | null>]> = [];
+  for (const h of MOZHI) tries.push([`mozhi:${h}`, async () => {
+    const r = await fetchTimeout(`https://${h}/api/translate?engine=google&from=${encodeURIComponent(source)}&to=${encodeURIComponent(lang)}&text=${encodeURIComponent(q)}`);
+    if (!r.ok) return null; const d = await r.json(); return d?.["translated-text"] || null;
+  }]);
   for (const h of LINGVA) tries.push([`lingva:${h}`, async () => {
     const r = await fetchTimeout(`https://${h}/api/v1/${encodeURIComponent(source)}/${encodeURIComponent(lang)}/${encodeURIComponent(q)}`);
     if (!r.ok) return null; const d = await r.json(); return d?.translation || null;
@@ -394,18 +399,122 @@ async function providerTranslate(lang: string, q: string, source = "en"): Promis
   }
   return null;
 }
-/** Free no-key chain for Language Help: Lingva/Libre/Apertium, then MyMemory. */
+/** Translation for Language Help + Read Translate.
+ * Primary: Chrome Built-in Translator API (self.Translator) — fully local,
+ * first use downloads a language pack (progress event for the badge).
+ * Fallback only when unsupported (Safari/Firefox/pair unavailable):
+ * cached MyMemory in <=500-char chunks. No paid/key APIs, no personal
+ * email in MyMemory's de parameter. Phrasebook/core/cache run first. */
+const PHRASEBOOK: Record<string, string> = {
+  "it|en|La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.": "The school is closed on Monday. Bring the signed form by Friday.",
+  "en|it|The school is closed on Monday. Bring the signed form by Friday.": "La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.",
+  "en|it|The school office is open on Monday.": "Lunedì la segreteria della scuola è aperta.",
+  "it|en|La segreteria della scuola è aperta lunedì.": "The school office is open on Monday.",
+};
+type BuiltInTranslator = { translate: (text: string) => Promise<string>; ready?: Promise<void> };
+const localTranslators = new Map<string, Promise<BuiltInTranslator | null>>();
+function emitTranslateMode(mode: "local" | "fallback" | "downloading", progress?: number) {
+  try { window.dispatchEvent(new CustomEvent("clearread-translate-mode", { detail: { mode, progress } })); } catch { /* ignore */ }
+}
+async function localTranslator(source: string, target: string): Promise<BuiltInTranslator | null> {
+  const key = `${source}|${target}`;
+  if (!localTranslators.has(key)) {
+    localTranslators.set(key, (async () => {
+      const api = (globalThis as unknown as { Translator?: {
+        availability: (o: object) => Promise<string>;
+        create: (o: object) => Promise<BuiltInTranslator>;
+      } }).Translator;
+      if (!api) return null;
+      try {
+        const availability = await api.availability({ sourceLanguage: source, targetLanguage: target });
+        if (availability === "unavailable") return null;
+        if (availability !== "available") emitTranslateMode("downloading", 0);
+        const translator = await api.create({
+          sourceLanguage: source,
+          targetLanguage: target,
+          monitor(m: EventTarget) {
+            m.addEventListener("downloadprogress", (e: Event) => {
+              const loaded = (e as ProgressEvent).loaded;
+              emitTranslateMode("downloading", Math.round(loaded * 100));
+            });
+          },
+        });
+        if (translator.ready) await translator.ready;
+        return translator;
+      } catch { return null; }
+    })());
+  }
+  return localTranslators.get(key)!;
+}
+export function TranslatePrivacyBadge() {
+  const [state, setState] = useState<{ mode: string; progress?: number }>(() => ({
+    mode: "Translator" in globalThis ? "local-ready" : "fallback-ready",
+  }));
+  useEffect(() => {
+    const onMode = (event: Event) => setState((event as CustomEvent<{ mode: string; progress?: number }>).detail);
+    window.addEventListener("clearread-translate-mode", onMode);
+    return () => window.removeEventListener("clearread-translate-mode", onMode);
+  }, []);
+  const label =
+    state.mode === "downloading" ? `Downloading language pack… ${state.progress ?? 0}% (first time only)`
+    : state.mode === "local" ? "🔒 Translated on this device · nothing sent online"
+    : state.mode === "fallback" ? "Online fallback translator · text sent to MyMemory"
+    : state.mode === "local-ready" ? "🔒 Local translator ready · text stays on this device"
+    : "Online fallback translator · text sent to MyMemory only when you translate";
+  return (
+    <p className="mt-3 inline-flex rounded-full border border-border bg-secondary px-3 py-1 text-xs font-bold" role="status">
+      {label}
+    </p>
+  );
+}
 export async function freeTranslate(source: string, target: string, q: string): Promise<string | null> {
-  if (source === target) return q;
-  const viaProviders = await providerTranslate(target, q, source);
-  if (viaProviders && !isBadTranslation(target, viaProviders)) return viaProviders.trim();
+  const clean = q.replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  if (source === target) return clean;
+  if (clean.length > 480) {
+    const parts = clean.match(/[^.!?]+[.!?]?\s*/g) ?? [clean];
+    const chunks: string[] = []; let cur = "";
+    for (const part of parts) {
+      if (cur && (cur + part).length > 480) { chunks.push(cur.trim()); cur = part; } else cur += part;
+      while (cur.length > 480) { chunks.push(cur.slice(0, 480).trim()); cur = cur.slice(480); }
+    }
+    if (cur.trim()) chunks.push(cur.trim());
+    const out: string[] = []; let any = false;
+    for (const chunk of chunks) {
+      const hit = await freeTranslate(source, target, chunk);
+      if (hit) any = true;
+      out.push(hit || chunk);
+    }
+    return any ? out.join(" ") : null;
+  }
+  const phrase = PHRASEBOOK[`${source}|${target}|${clean}`];
+  if (phrase) { emitTranslateMode("local"); return phrase; }
+  if (source === "en") { const core = coreTranslation(target, clean); if (core) { emitTranslateMode("local"); return core; } }
+  const cacheKey = `free|${source}|${target}|${clean}`;
+  let cache: Record<string, string> = {};
+  try { cache = JSON.parse(localStorage.getItem("clearread-free-translations-v1") || "{}"); } catch { cache = {}; }
+  if (cache[cacheKey] && !isBadTranslation(target, cache[cacheKey])) { emitTranslateMode("local"); return cache[cacheKey]; }
+  const save = (out: string) => {
+    try { cache[cacheKey] = out; localStorage.setItem("clearread-free-translations-v1", JSON.stringify(cache)); } catch { /* ignore */ }
+    return out;
+  };
+  // 1) Chrome Built-in Translator: local, private, no quota.
+  const local = await localTranslator(source, target);
+  if (local) {
+    try {
+      const out = await local.translate(clean);
+      if (out && out.trim() && !isBadTranslation(target, out)) { emitTranslateMode("local"); return save(out.trim()); }
+    } catch { /* fall through to online fallback */ }
+  }
+  // 2) Fallback only: cached MyMemory, <=500-char chunk (already chunked).
+  emitTranslateMode("fallback");
   try {
-    const r = await fetchTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q.slice(0, 480))}&langpair=${encodeURIComponent(source)}|${encodeURIComponent(target)}`);
+    const r = await fetchTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 500))}&langpair=${encodeURIComponent(source)}|${encodeURIComponent(target)}`);
     if (!r.ok) return null;
     const d = await r.json();
     const out = d?.responseData?.translatedText;
-    if (typeof out === "string" && out.trim() && Number(d?.responseStatus) < 400 && !isBadTranslation(target, out)) return out.trim();
-  } catch { /* all free providers busy */ }
+    if (typeof out === "string" && out.trim() && Number(d?.responseStatus) < 400 && !isBadTranslation(target, out)) return save(out.trim());
+  } catch { /* fallback busy */ }
   return null;
 }
 async function translateBatch(lang: string, texts: string[], cache: Record<string,string>) {

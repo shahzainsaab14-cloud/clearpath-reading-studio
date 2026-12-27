@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, freeTranslate, initialSiteLanguage, isBadTranslation } from "./LanguageSetting";
+import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, TranslatePrivacyBadge, freeTranslate, initialSiteLanguage, isBadTranslation } from "./LanguageSetting";
 import {
   CURRENCY_SYMBOL,
   STUDENT_PROFILE_EVENT,
@@ -350,12 +350,13 @@ function CheckList({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+function CopyButton({ text, label = "Copy", disabled = false }: { text: string; label?: string; disabled?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-4 text-sm font-bold hover:bg-secondary"
+      disabled={disabled || !text}
+      className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-4 text-sm font-bold hover:bg-secondary disabled:opacity-50"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -871,8 +872,43 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
   const [query, setQuery] = useState(() => countryLabelFor(country, siteLang));
   const [editing, setEditing] = useState(false);
   useEffect(() => { if (!editing) setQuery(countryLabelFor(country, siteLang)); }, [country, siteLang, editing]);
+  const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const aliases: Record<string, string[]> = {
+    US: ["stati uniti", "estados unidos", "etats unis", "vereinigte staaten", "usa", "america", "amerika"],
+    GB: ["regno unito", "reino unido", "royaume uni", "vereinigtes konigreich", "uk", "inglaterra", "inghilterra"],
+    IT: ["italia", "italie", "italien"],
+    ES: ["espana", "spagna", "espagne", "spanien"],
+    FR: ["francia", "frankreich"],
+    DE: ["germania", "alemania", "allemagne", "deutschland"],
+    PT: ["portogallo", "portugal"],
+    PK: ["pakistan"],
+    CH: ["svizzera", "suiza", "suisse", "schweiz"],
+    NL: ["paesi bassi", "paises bajos", "pays bas", "niederlande", "holland", "olanda"],
+    BE: ["belgio", "belgica", "belgique", "belgien"],
+    AT: ["austria", "osterreich"],
+    PL: ["polonia", "pologne", "polen"],
+    RO: ["romania", "rumania", "roumanie", "rumanien"],
+    UA: ["ucrania", "ukraine"],
+    TR: ["turchia", "turquia", "turquie", "turkei"],
+    EG: ["egitto", "egipto", "egypte", "agypten"],
+    MA: ["marocco", "marruecos", "maroc", "marokko"],
+    CA: ["canada"],
+    AU: ["australia"],
+    BR: ["brasile", "brasil", "bresil", "brasilien"],
+    MX: ["messico", "mexico", "mexique", "mexiko"],
+  };
+  const countryNames = (c: { code: string; name: string }) => [
+    c.name,
+    countryLabelFor(c.code, siteLang),
+    countryLabelFor(c.code, "it"),
+    countryLabelFor(c.code, "es"),
+    countryLabelFor(c.code, "fr"),
+    countryLabelFor(c.code, "de"),
+    ...(aliases[c.code] || []),
+  ];
+  const q = norm(query);
   const matches = COUNTRIES.filter((c) =>
-    c.name.toLowerCase().includes(query.trim().toLowerCase()),
+    countryNames(c).some((name) => norm(name).includes(q)),
   ).slice(0, 8);
   return (
     <div>
@@ -886,8 +922,8 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
           onBlur={() => window.setTimeout(() => setEditing(false), 150)}
           onChange={(event) => {
             setQuery(event.target.value);
-            const exact = COUNTRIES.find(
-              (c) => c.name.toLowerCase() === event.target.value.trim().toLowerCase(),
+            const exact = COUNTRIES.find((c) =>
+              countryNames(c).some((name) => norm(name) === norm(event.target.value)),
             );
             if (exact) onPick(exact.code);
           }}
@@ -1133,15 +1169,15 @@ function splitForTranslation(text: string) {
   const chunks: string[] = [];
   let current = "";
   for (const part of parts) {
-    if (current && (current + part).length > 400) {
+    if (current && (current + part).length > 240) {
       chunks.push(current.trim());
       current = part;
     } else {
       current += part;
     }
-    while (current.length > 400) {
-      chunks.push(current.slice(0, 400).trim());
-      current = current.slice(400);
+    while (current.length > 240) {
+      chunks.push(current.slice(0, 240).trim());
+      current = current.slice(240);
     }
   }
   if (current.trim()) chunks.push(current.trim());
@@ -1267,7 +1303,7 @@ function LanguageHelp() {
     >
       <div className="flex flex-wrap items-end gap-4">
         <CountryPicker country={country} siteLang={siteLang} onPick={pickCountry} />
-        <SamplePill onClick={() => setText("La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.")} />
+        <SamplePill onClick={() => { setText("La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì."); setSource("it"); setTarget(siteLang === "it" ? "en" : siteLang); }} />
       </div>
       <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
         Showing school words for <strong data-no-translate>{countryLabelFor(country, siteLang)}</strong>{" "}
@@ -1326,9 +1362,11 @@ function LanguageHelp() {
               {loading ? "Translating…" : "Translate"}
             </button>
           </div>
+          <TranslatePrivacyBadge />
           <p className="mt-4 text-base leading-7 text-muted-foreground">
-            Privacy: your pasted text is sent to MyMemory only after you press Translate. Do not
-            paste passwords or private documents. Free use has a daily limit.
+            Privacy: in Chrome, translation runs on this device. Only if local translation is
+            not available is your text sent to MyMemory after you press Translate. Do not
+            paste passwords or private documents.
           </p>
           {status && <p className="mt-3 text-base font-semibold" role="status">{status}</p>}
         </section>
@@ -1352,11 +1390,12 @@ function LanguageHelp() {
             {result || "Your translation will appear here."}
           </p>
           )}
-          {result && !loading && (
+          {(
             <div className="flex flex-wrap gap-3">
-              <CopyButton text={result} label="Copy translation" />
+              <CopyButton text={result} label="Copy translation" disabled={!result || loading} />
               <button type="button"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-4 text-sm font-bold hover:bg-secondary"
+                disabled={!result || loading}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-4 text-sm font-bold hover:bg-secondary disabled:opacity-50"
                 onClick={() => {
                   try {
                     window.speechSynthesis.cancel();
