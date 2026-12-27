@@ -13,13 +13,15 @@ import {
 
 export type StudentSection = "read" | "money" | "form" | "language" | "grade" | "local";
 
-export const STUDENT_SECTIONS: Array<{ id: StudentSection; label: string }> = [
-  { id: "read", label: "Read" },
-  { id: "money", label: "Money Plan" },
-  { id: "form", label: "Form Help" },
+// Journey order: 1 Understand School, 2 Paperwork & Local Aid,
+// 3 Plan Money & Grades.
+export const STUDENT_SECTIONS: Array<{ id: StudentSection; label: string; group?: string }> = [
+  { id: "read", label: "Read", group: "1 · Understand School" },
   { id: "language", label: "Language Help" },
-  { id: "grade", label: "Grade Plan" },
+  { id: "form", label: "Form Help", group: "2 · Paperwork & Local Aid" },
   { id: "local", label: "Local Help" },
+  { id: "money", label: "Money Plan", group: "3 · Plan Money & Grades" },
+  { id: "grade", label: "Grade Plan" },
 ];
 
 const money = new Intl.NumberFormat("en-IE", {
@@ -114,7 +116,7 @@ const dollars = new Intl.NumberFormat("en-US", {
 });
 
 function GradBuddyPlan() {
-  const [college, setCollege] = useState("174066");
+  const [college, setCollege] = useState("University of Minnesota");
   const [major, setMajor] = useState("Economics");
   const [state, setState] = useState("MN");
   const [familyIncome, setFamilyIncome] = useState("48000");
@@ -131,8 +133,14 @@ function GradBuddyPlan() {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 45000);
     try {
+      const collegeText = college.trim();
+      const collegeValue = /^university of minnesota( twin cities)?$/i.test(collegeText)
+        ? 174066
+        : /^\d+$/.test(collegeText)
+          ? Number(collegeText)
+          : collegeText;
       const person: Record<string, string | number> = {
-        college: /^\d+$/.test(college.trim()) ? Number(college.trim()) : college.trim(),
+        college: collegeValue,
         major: major.trim(),
         state: state.trim().toUpperCase(),
         family_income: numberValue(familyIncome),
@@ -162,10 +170,10 @@ function GradBuddyPlan() {
     } catch (caught) {
       setError(
         caught instanceof DOMException && caught.name === "AbortError"
-          ? "GradBuddy took too long. Your local Money Plan above still works — try again in a minute."
+          ? "GradBuddy took too long. Your Simple Local Budget still works — try again in a minute."
           : caught instanceof Error
-            ? `${caught.message} Your local Money Plan above still works.`
-            : "GradBuddy could not be reached. Your local Money Plan above still works.",
+            ? `${caught.message} Your Simple Local Budget still works.`
+            : "GradBuddy could not be reached. Your Simple Local Budget still works.",
       );
     } finally {
       window.clearTimeout(timeout);
@@ -185,12 +193,12 @@ function GradBuddyPlan() {
         For a US college, GradBuddy estimates costs, grants and loans, then makes a full plan.
         The example below is ready — press the button, or change it to your college and major.
       </p>
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid items-end gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <TextField
-          label="College name or ID"
+          label="College name"
           value={college}
           onChange={setCollege}
-          placeholder="174066"
+          placeholder="University of Minnesota"
         />
         <TextField label="Major" value={major} onChange={setMajor} placeholder="Economics" />
         <TextField label="US state" value={state} onChange={setState} placeholder="MN" />
@@ -382,6 +390,7 @@ function SectionShell({
 }
 
 function MoneyPlan() {
+  const [mode, setMode] = useState<"local" | "gradbuddy">("local");
   const [years, setYears] = useState("3");
   const [tuition, setTuition] = useState("1500");
   const [living, setLiving] = useState("4500");
@@ -422,6 +431,18 @@ function MoneyPlan() {
       title="Money Plan"
       intro="See the full school cost in simple numbers. This includes free help and scholarships, so you do not plan a loan before checking free money first."
     >
+      <div className="mb-6 flex flex-wrap gap-3" role="group" aria-label="Choose one way to plan">
+        {([
+          ["local", "Simple Local Budget"],
+          ["gradbuddy", "US University Estimator (GradBuddy)"],
+        ] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+            className={`min-h-12 rounded-full border px-6 text-base font-bold ${mode === value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "local" ? (
       <div className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-label="Education cost inputs">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
@@ -439,7 +460,7 @@ function MoneyPlan() {
           </div>
           <p className="mt-6 rounded-lg bg-secondary p-4 text-base leading-7">
             <strong>Two ways:</strong> this calculator works locally for any school and any
-            country. Below it, the real GradBuddy Plan API makes a US-college loan plan. No API
+            country. Use the switch above for the real GradBuddy US-college plan. No API
             key and no payment are needed.
           </p>
         </section>
@@ -471,8 +492,9 @@ function MoneyPlan() {
           </p>
         </section>
       </div>
-
-      <GradBuddyPlan />
+      ) : (
+        <GradBuddyPlan />
+      )}
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <CheckList
@@ -1363,9 +1385,11 @@ function GradePlan() {
 }
 
 function LocalHelp() {
+  const siteLang = useSiteLanguage();
   const [city, setCity] = useState("");
   const [need, setNeed] = useState("free school books");
-  const place = city.trim() || "your city";
+  const placeFallback: Record<string, string> = { it: "la tua città", es: "tu ciudad", ur: "آپ کا شہر" };
+  const place = city.trim() || placeFallback[siteLang] || "your city";
   const q = (extra: string) => `https://www.google.com/search?q=${encodeURIComponent(`${need} ${place} ${extra}`)}`;
   const officialLinks: Array<[string, string]> = [
     ["Official city / municipality", q("official municipality comune city government site:.gov OR site:.it OR official")],
@@ -1373,8 +1397,24 @@ function LocalHelp() {
     ["School / school district", q("school district official student help")],
     ["Government student help", q("government student benefits official site:.gov")],
   ];
-  const email = `Hello,\n\nI am a student in ${place}. I need help with: ${need}.\nCan you please tell me if there is free help for students, which documents I need, and the deadline?\n\nThank you very much.\n[Your name] [Your school]`;
-  const questions = [
+  const needLabels: Record<string, Record<string, string>> = {
+    it: { "free school books": "libri scolastici gratuiti", "free study place library": "un posto gratuito per studiare / biblioteca", "school meals help": "aiuto per la mensa scolastica", "student transport discount": "sconto sul trasporto per studenti", "scholarship student help": "borsa di studio / aiuto per studenti" },
+    es: { "free school books": "libros escolares gratis", "free study place library": "un lugar gratis para estudiar / biblioteca", "school meals help": "ayuda con el comedor escolar", "student transport discount": "descuento de transporte para estudiantes", "scholarship student help": "beca / ayuda para estudiantes" },
+    ur: { "free school books": "مفت اسکول کتابیں", "free study place library": "مطالعے کے لیے مفت جگہ / لائبریری", "school meals help": "اسکول کھانے میں مدد", "student transport discount": "طلبہ کے لیے ٹرانسپورٹ رعایت", "scholarship student help": "اسکالرشپ / طلبہ کی مدد" },
+  };
+  const needText = needLabels[siteLang]?.[need] || need;
+  const emailTemplates: Record<string, string> = {
+    it: `Buongiorno,\n\nSono uno studente a ${place}. Ho bisogno di aiuto per: ${needText}.\nPotete dirmi se c'è un aiuto gratuito per studenti, quali documenti servono e qual è la scadenza?\n\nGrazie mille.\n[Il tuo nome] [La tua scuola]`,
+    es: `Hola,\n\nSoy un estudiante en ${place}. Necesito ayuda con: ${needText}.\n¿Pueden decirme si hay ayuda gratuita para estudiantes, qué documentos necesito y cuál es la fecha límite?\n\nMuchas gracias.\n[Tu nombre] [Tu escuela]`,
+    ur: `السلام علیکم،\n\nمیں ${place} میں ایک طالب علم ہوں۔ مجھے اس میں مدد چاہیے: ${needText}۔\nکیا آپ بتا سکتے ہیں کہ طلبہ کے لیے مفت مدد ہے، کون سے دستاویزات چاہیے اور آخری تاریخ کیا ہے؟\n\nبہت شکریہ۔\n[آپ کا نام] [آپ کا اسکول]`,
+  };
+  const email = emailTemplates[siteLang] || `Hello,\n\nI am a student in ${place}. I need help with: ${needText}.\nCan you please tell me if there is free help for students, which documents I need, and the deadline?\n\nThank you very much.\n[Your name] [Your school]`;
+  const questionTemplates: Record<string, string[]> = {
+    it: ["Buongiorno, ci sono libri gratuiti o usati per studenti?", "Buongiorno, dove posso studiare gratis dopo la scuola?", "Buongiorno, c'è aiuto per mensa, trasporto o materiale scolastico?", "Buongiorno, quali documenti servono e qual è la scadenza?"],
+    es: ["Hola, ¿hay libros gratis o usados para estudiantes?", "Hola, ¿dónde puedo estudiar gratis después de la escuela?", "Hola, ¿hay ayuda para comedor, transporte o materiales escolares?", "Hola, ¿qué documentos necesito y cuál es la fecha límite?"],
+    ur: ["السلام علیکم، کیا طلبہ کے لیے مفت یا پرانی کتابیں ہیں؟", "السلام علیکم، اسکول کے بعد میں مفت کہاں مطالعہ کر سکتا ہوں؟", "السلام علیکم، کیا اسکول کھانے، ٹرانسپورٹ یا اسکول سامان میں مدد ہے؟", "السلام علیکم، کون سے دستاویزات چاہیے اور آخری تاریخ کیا ہے؟"],
+  };
+  const questions = questionTemplates[siteLang] || [
     "Hello, are there free or used books for students?",
     "Hello, where can I study for free after school?",
     "Hello, is there help for school meals, transport or school materials?",
@@ -1433,7 +1473,7 @@ function LocalHelp() {
           ]} />
           <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
             <h2 className="text-2xl font-bold">Email template to copy</h2>
-            <p className="mt-4 whitespace-pre-wrap rounded-lg bg-secondary p-4 text-base leading-7" data-no-translate>{email}</p>
+            <p className="mt-4 whitespace-pre-wrap rounded-lg bg-secondary p-4 text-base leading-7" data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{email}</p>
             <div className="mt-3"><CopyButton text={email} label="Copy email" /></div>
           </section>
           <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
@@ -1443,7 +1483,7 @@ function LocalHelp() {
             <div className="mt-5 space-y-4">
               {questions.map((question) => (
                 <div key={question} className="rounded-lg bg-secondary p-4">
-                  <p className="text-base leading-7">{question}</p>
+                  <p className="text-base leading-7" data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{question}</p>
                   <div className="mt-3"><CopyButton text={question} label="Copy question" /></div>
                 </div>
               ))}

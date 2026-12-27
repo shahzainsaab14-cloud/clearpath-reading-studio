@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -828,6 +829,10 @@ export function ClearReadWorkspace() {
         <div className="student-topbar-inner">
           <button type="button" className="student-topbar-button" onClick={() => { stopSpeech(); setStudentSection("home"); setControlsOpen(false); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }}>Home</button>
           {STUDENT_SECTIONS.map((section) => (
+            <Fragment key={section.id}>
+            {section.group && (
+              <span className="flex items-center whitespace-nowrap px-1 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">{section.group}</span>
+            )}
             <button
               key={section.id}
               type="button"
@@ -842,6 +847,7 @@ export function ClearReadWorkspace() {
             >
               {section.label}
             </button>
+            </Fragment>
           ))}
         </div>
       </nav>
@@ -849,7 +855,7 @@ export function ClearReadWorkspace() {
 
       {studentSection === "home" ? (
         <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearStudent can do">
-          <h2 className="text-2xl font-bold tracking-tight">Everything in one place</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Your student toolkit — 3 simple steps</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Pick what you need. Each part is simple: read documents, plan money, understand
             forms, translate school words, check grades, or find free help near you.
@@ -869,30 +875,43 @@ export function ClearReadWorkspace() {
           >
             Read / Continue →
           </button>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 space-y-8">
             {([
-              ["read", "Read", "Open a PDF or paste text. Read it calmly, with big clear letters and read-aloud."],
-              ["money", "Money Plan", "See how much studying costs, what free help you can get, and if a loan is safe."],
-              ["form", "Form Help", "Understand school forms step by step. See what each word means and what documents you need."],
-              ["language", "Language Help", "Translate school text into your language and learn important school words."],
-              ["grade", "Grade Plan", "Write your grades. See your average and what grade you need next."],
-              ["local", "Local Help", "Find free books, study places, food help and discounts near your school."],
-            ] as Array<[StudentSection, string, string]>).map(([id, title, text]) => (
-              <button
-                key={id}
-                type="button"
-                className="rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                onClick={() => {
-                  if (id !== "read") stopSpeech();
-                  setStudentSection(id);
-                  setControlsOpen(false);
-                  requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-                }}
-              >
-                <span className="text-base font-bold">{title}</span>
-                <span className="mt-2 block text-sm leading-6 text-muted-foreground">{text}</span>
-                <span className="mt-4 block text-sm font-semibold text-primary">Open →</span>
-              </button>
+              ["1 · Understand School", [
+                ["read", "Read", "Open a PDF or paste text. Read it calmly, with big clear letters and read-aloud."],
+                ["language", "Language Help", "Translate school text into your language and learn important school words."],
+              ]],
+              ["2 · Paperwork & Local Aid", [
+                ["form", "Form Help", "Understand school forms step by step. See what each word means and what documents you need."],
+                ["local", "Local Help", "Find free books, study places, food help and discounts near your school."],
+              ]],
+              ["3 · Plan Money & Grades", [
+                ["money", "Money Plan", "See how much studying costs, what free help you can get, and if a loan is safe."],
+                ["grade", "Grade Plan", "Write your grades. See your average and what grade you need next."],
+              ]],
+            ] as Array<[string, Array<[StudentSection, string, string]>]>).map(([group, cards]) => (
+              <div key={group}>
+                <h3 className="text-sm font-extrabold uppercase tracking-[0.12em] text-primary">{group}</h3>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  {cards.map(([id, title, text]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                      onClick={() => {
+                        if (id !== "read") stopSpeech();
+                        setStudentSection(id);
+                        setControlsOpen(false);
+                        requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+                      }}
+                    >
+                      <span className="text-base font-bold">{title}</span>
+                      <span className="mt-2 block text-sm leading-6 text-muted-foreground">{text}</span>
+                      <span className="mt-4 block text-sm font-semibold text-primary">Open →</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </section>
