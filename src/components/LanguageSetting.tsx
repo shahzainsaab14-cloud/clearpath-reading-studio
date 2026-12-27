@@ -403,8 +403,9 @@ async function providerTranslate(lang: string, q: string, source = "en"): Promis
  * Primary: Chrome Built-in Translator API (self.Translator) — fully local,
  * first use downloads a language pack (progress event for the badge).
  * Fallback only when unsupported (Safari/Firefox/pair unavailable):
- * cached MyMemory in <=500-char chunks. No paid/key APIs, no personal
- * email in MyMemory's de parameter. Phrasebook/core/cache run first. */
+ * cached MyMemory in <=500-char chunks, then Mozhi (free, CORS) hosts,
+ * then the local phrasebook/core/cache already checked above. No paid/key
+ * APIs, no personal email in MyMemory's de parameter. */
 const PHRASEBOOK: Record<string, string> = {
   "it|en|La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.": "The school is closed on Monday. Bring the signed form by Friday.",
   "en|it|The school is closed on Monday. Bring the signed form by Friday.": "La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.",
@@ -413,8 +414,8 @@ const PHRASEBOOK: Record<string, string> = {
 };
 type BuiltInTranslator = { translate: (text: string) => Promise<string>; ready?: Promise<void> };
 const localTranslators = new Map<string, Promise<BuiltInTranslator | null>>();
-function emitTranslateMode(mode: "local" | "fallback" | "downloading", progress?: number) {
-  try { window.dispatchEvent(new CustomEvent("clearread-translate-mode", { detail: { mode, progress } })); } catch { /* ignore */ }
+function emitTranslateMode(mode: "local" | "fallback" | "downloading", progress?: number, provider?: string) {
+  try { window.dispatchEvent(new CustomEvent("clearread-translate-mode", { detail: { mode, progress, provider } })); } catch { /* ignore */ }
 }
 async function localTranslator(source: string, target: string): Promise<BuiltInTranslator | null> {
   const key = `${source}|${target}`;
@@ -447,25 +448,38 @@ async function localTranslator(source: string, target: string): Promise<BuiltInT
   return localTranslators.get(key)!;
 }
 export function TranslatePrivacyBadge() {
-  const [state, setState] = useState<{ mode: string; progress?: number }>(() => ({
+  const [state, setState] = useState<{ mode: string; progress?: number; provider?: string }>(() => ({
     mode: "Translator" in globalThis ? "local-ready" : "fallback-ready",
   }));
   useEffect(() => {
-    const onMode = (event: Event) => setState((event as CustomEvent<{ mode: string; progress?: number }>).detail);
+    const onMode = (event: Event) => setState((event as CustomEvent<{ mode: string; progress?: number; provider?: string }>).detail);
     window.addEventListener("clearread-translate-mode", onMode);
     return () => window.removeEventListener("clearread-translate-mode", onMode);
   }, []);
   const label =
     state.mode === "downloading" ? `Downloading language pack… ${state.progress ?? 0}% (first time only)`
     : state.mode === "local" ? "🔒 Translated on this device · nothing sent online"
-    : state.mode === "fallback" ? "Online fallback translator · text sent to MyMemory"
+    : state.mode === "fallback" ? `Online fallback translator${state.provider ? ` (${state.provider})` : ""} · text sent online`
     : state.mode === "local-ready" ? "🔒 Local translator ready · text stays on this device"
-    : "Online fallback translator · text sent to MyMemory only when you translate";
+    : "Online fallback translator · text sent online only when you translate";
   return (
     <p className="mt-3 inline-flex rounded-full border border-border bg-secondary px-3 py-1 text-xs font-bold" role="status">
       {label}
     </p>
   );
+}
+export function PrivacyHeaderBadge() {
+  const [fallback, setFallback] = useState(false);
+  useEffect(() => {
+    const onMode = (event: Event) => {
+      const mode = (event as CustomEvent<{ mode: string }>).detail.mode;
+      if (mode === "fallback") setFallback(true);
+      if (mode === "local") setFallback(false);
+    };
+    window.addEventListener("clearread-translate-mode", onMode);
+    return () => window.removeEventListener("clearread-translate-mode", onMode);
+  }, []);
+  return <>{fallback ? "Local first · online translator used" : "Local only · Nothing uploaded"}</>;
 }
 export async function freeTranslate(source: string, target: string, q: string): Promise<string | null> {
   const clean = q.replace(/\s+/g, " ").trim();
@@ -507,14 +521,34 @@ export async function freeTranslate(source: string, target: string, q: string): 
     } catch { /* fall through to online fallback */ }
   }
   // 2) Fallback only: cached MyMemory, <=500-char chunk (already chunked).
-  emitTranslateMode("fallback");
+  emitTranslateMode("fallback", undefined, "MyMemory");
   try {
     const r = await fetchTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 500))}&langpair=${encodeURIComponent(source)}|${encodeURIComponent(target)}`);
-    if (!r.ok) return null;
-    const d = await r.json();
-    const out = d?.responseData?.translatedText;
-    if (typeof out === "string" && out.trim() && Number(d?.responseStatus) < 400 && !isBadTranslation(target, out)) return save(out.trim());
-  } catch { /* fallback busy */ }
+    if (r.ok) {
+      const d = await r.json();
+      const out = d?.responseData?.translatedText;
+      if (typeof out === "string" && out.trim() && Number(d?.responseStatus) < 400 && !/YOU USED ALL|MYMEMORY WARNING|INVALID/i.test(out) && !isBadTranslation(target, out)) return save(out.trim());
+    }
+  } catch { /* MyMemory busy/quota: try Mozhi next */ }
+  // 3) Mozhi free hosts (CORS, no key): race them, first good answer wins.
+  emitTranslateMode("fallback", undefined, "Mozhi");
+  const mozhi = await new Promise<string | null>((resolve) => {
+    let left = MOZHI.length; let done = false;
+    const finish = (v: string | null) => { if (!done) { done = true; resolve(v); } };
+    setTimeout(() => finish(null), 8000);
+    for (const h of MOZHI) {
+      fetchTimeout(`https://${h}/api/translate?engine=google&from=${encodeURIComponent(source)}&to=${encodeURIComponent(target)}&text=${encodeURIComponent(clean)}`)
+        .then(async (r) => {
+          if (!r.ok) throw new Error("mozhi");
+          const d = await r.json();
+          const out = d?.["translated-text"];
+          if (typeof out === "string" && out.trim() && !isBadTranslation(target, out)) finish(out.trim());
+          else throw new Error("mozhi");
+        })
+        .catch(() => { if (--left === 0) finish(null); });
+    }
+  });
+  if (mozhi) return save(mozhi);
   return null;
 }
 async function translateBatch(lang: string, texts: string[], cache: Record<string,string>) {

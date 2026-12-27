@@ -1276,7 +1276,7 @@ function LanguageHelp() {
     try {
       const translated: string[] = [];
       for (const chunk of splitForTranslation(clean)) {
-        // Free no-key chain first (Lingva/Libre/Apertium), MyMemory last,
+        // Chrome local first, then cached MyMemory, then Mozhi, phrasebook local,
         // so one daily limit does not kill the whole translation.
         const translatedText = await freeTranslate(source, target, chunk);
         if (!translatedText) throw new Error("Translator busy");
@@ -1365,8 +1365,8 @@ function LanguageHelp() {
           <TranslatePrivacyBadge />
           <p className="mt-4 text-base leading-7 text-muted-foreground">
             Privacy: in Chrome, translation runs on this device. Only if local translation is
-            not available is your text sent to MyMemory after you press Translate. Do not
-            paste passwords or private documents.
+            not available is your text sent online (MyMemory, then Mozhi) after you press
+            Translate. Do not paste passwords or private documents.
           </p>
           {status && <p className="mt-3 text-base font-semibold" role="status">{status}</p>}
         </section>

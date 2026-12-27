@@ -51,7 +51,7 @@ import {
   StudentHelpSection,
   type StudentSection,
 } from "@/components/StudentHelpSections";
-import { LanguageSetting, TranslatePrivacyBadge, freeTranslate, initialSiteLanguage } from "@/components/LanguageSetting";
+import { LanguageSetting, PrivacyHeaderBadge, TranslatePrivacyBadge, freeTranslate, initialSiteLanguage } from "@/components/LanguageSetting";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -792,7 +792,7 @@ export function ClearReadWorkspace() {
             <LanguageSetting />
             <div className="hidden items-center gap-2 text-[11px] font-medium text-muted-foreground md:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Local only · Nothing uploaded
+              <PrivacyHeaderBadge />
             </div>
             <button
               type="button"
