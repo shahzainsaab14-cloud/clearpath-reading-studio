@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, freeTranslate, initialSiteLanguage, isBadTranslation } from "./LanguageSetting";
 import {
+  CURRENCY_SYMBOL,
+  STUDENT_PROFILE_EVENT,
+  readStudentProfile,
+  syncProfileToCountry,
+  updateStudentProfile,
+  type CurrencyCode,
+  type GradeScale,
+  type StudentProfile,
+} from "./studentProfile";
+import {
   BookOpenText,
   Calculator,
   ClipboardCopy,
@@ -23,12 +33,6 @@ export const STUDENT_SECTIONS: Array<{ id: StudentSection; label: string; group?
   { id: "money", label: "Money Plan", group: "3 · Plan Money & Grades" },
   { id: "grade", label: "Grade Plan" },
 ];
-
-const money = new Intl.NumberFormat("en-IE", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
 
 function numberValue(value: string) {
   const parsed = Number(value.replace(",", "."));
@@ -53,7 +57,7 @@ function Field({
   return (
     <label className="block text-base font-semibold">
       {label}
-      <span className="mt-2 flex items-center gap-2">
+      <span className="relative mt-2 block">
         <input
           type="number"
           inputMode="decimal"
@@ -61,9 +65,13 @@ function Field({
           step={step}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg text-foreground"
+          className={`no-number-spinner min-h-12 w-full rounded-lg border border-input bg-background pl-3 text-lg text-foreground ${suffix ? "pr-20" : "pr-3"}`}
         />
-        {suffix && <span className="shrink-0 text-sm text-muted-foreground">{suffix}</span>}
+        {suffix && (
+          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-muted-foreground">
+            {suffix}
+          </span>
+        )}
       </span>
     </label>
   );
@@ -319,7 +327,7 @@ function GradBuddyPlan() {
 function CheckList({ title, items }: { title: string; items: string[] }) {
   const [checked, setChecked] = useState<boolean[]>(() => items.map(() => false));
   return (
-    <section className="rounded-xl border border-border bg-card p-5 help-card">
+    <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 help-card">
       <h3 className="text-xl font-bold">{title}</h3>
       <div className="mt-4 space-y-3">
         {items.map((item, index) => (
@@ -352,13 +360,14 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
         try {
           await navigator.clipboard.writeText(text);
           setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
         } catch {
           setCopied(false);
         }
       }}
     >
       <ClipboardCopy size={16} aria-hidden="true" />
-      {copied ? "Copied" : label}
+      {copied ? "Copied ✓" : label}
     </button>
   );
 }
@@ -389,7 +398,39 @@ function SectionShell({
   );
 }
 
+function useStudentProfile() {
+  const [profile, setProfile] = useState<StudentProfile>(() => readStudentProfile());
+  useEffect(() => {
+    const onProfile = (event: Event) => {
+      const detail = (event as CustomEvent<StudentProfile>).detail;
+      if (detail) setProfile(detail);
+    };
+    window.addEventListener(STUDENT_PROFILE_EVENT, onProfile);
+    return () => window.removeEventListener(STUDENT_PROFILE_EVENT, onProfile);
+  }, []);
+  return profile;
+}
+
+function SamplePill({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-h-11 rounded-full border border-dashed border-primary px-5 text-base font-bold text-primary hover:bg-accent"
+    >
+      Load sample student
+    </button>
+  );
+}
+
 function MoneyPlan() {
+  const profile = useStudentProfile();
+  const currency = profile.currency;
+  const symbol = CURRENCY_SYMBOL[currency];
+  const moneyFmt = useMemo(
+    () => new Intl.NumberFormat(currency === "USD" ? "en-US" : currency === "GBP" ? "en-GB" : "en-IE", { style: "currency", currency, maximumFractionDigits: 0 }),
+    [currency],
+  );
   const [mode, setMode] = useState<"local" | "gradbuddy">("local");
   const [years, setYears] = useState("3");
   const [tuition, setTuition] = useState("1500");
@@ -423,7 +464,7 @@ function MoneyPlan() {
       ? "Good plan: grants and family money cover the full cost. Keep checking free help every year."
       : result.gapAfterLoan === 0
         ? "Possible plan: the loan covers the gap. Check the monthly payment is safe before you sign."
-        : `Not covered yet: you still need ${money.format(result.gapAfterLoan)}. Look for more grants, cheaper living costs, part-time work, or a smaller-cost school.`;
+        : `Not covered yet: you still need ${moneyFmt.format(result.gapAfterLoan)}. Look for more grants, cheaper living costs, part-time work, or a smaller-cost school.`;
 
   return (
     <SectionShell
@@ -442,19 +483,30 @@ function MoneyPlan() {
           </button>
         ))}
       </div>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <span className="text-base font-bold">Currency</span>
+        {(["EUR", "USD", "GBP"] as CurrencyCode[]).map((code) => (
+          <button key={code} type="button" aria-pressed={currency === code}
+            onClick={() => updateStudentProfile({ currency: code })}
+            className={`min-h-11 rounded-full border px-5 text-base font-bold ${currency === code ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>
+            {CURRENCY_SYMBOL[code]} {code}
+          </button>
+        ))}
+        <SamplePill onClick={() => { setMode("local"); setYears("3"); setTuition("1500"); setLiving("4500"); setGrants("1000"); setFamily("2000"); setLoan("5000"); setInterest("4"); setLoanYears("5"); }} />
+      </div>
       {mode === "local" ? (
-      <div className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-label="Education cost inputs">
+      <div className="grid items-stretch gap-6 lg:grid-cols-[1fr_0.9fr]">
+        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-label="Education cost inputs">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
             <Calculator aria-hidden="true" /> Your numbers
           </h2>
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             <Field label="Years of study" value={years} onChange={setYears} suffix="years" min="1" step="1" />
-            <Field label="Tuition and fees each year" value={tuition} onChange={setTuition} suffix="€ / year" />
-            <Field label="Living, books and transport each year" value={living} onChange={setLiving} suffix="€ / year" />
-            <Field label="Grants and scholarships each year" value={grants} onChange={setGrants} suffix="€ / year" />
-            <Field label="Family can pay each year" value={family} onChange={setFamily} suffix="€ / year" />
-            <Field label="Loan you may take" value={loan} onChange={setLoan} suffix="€ total" />
+            <Field label="Tuition and fees each year" value={tuition} onChange={setTuition} suffix={`${symbol} / year`} />
+            <Field label="Living, books and transport each year" value={living} onChange={setLiving} suffix={`${symbol} / year`} />
+            <Field label="Grants and scholarships each year" value={grants} onChange={setGrants} suffix={`${symbol} / year`} />
+            <Field label="Family can pay each year" value={family} onChange={setFamily} suffix={`${symbol} / year`} />
+            <Field label="Loan you may take" value={loan} onChange={setLoan} suffix={`${symbol} total`} />
             <Field label="Loan interest" value={interest} onChange={setInterest} suffix="% / year" />
             <Field label="Years to repay loan" value={loanYears} onChange={setLoanYears} suffix="years" min="1" step="1" />
           </div>
@@ -465,24 +517,24 @@ function MoneyPlan() {
           </p>
         </section>
 
-        <section className="rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
+        <section className="flex h-full flex-col rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
           <h2 className="text-2xl font-bold">Simple result</h2>
           <dl className="mt-6 space-y-5 text-lg">
             <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
               <dt>Total cost</dt>
-              <dd className="text-2xl font-bold">{money.format(result.totalCost)}</dd>
+              <dd className="text-2xl font-bold">{moneyFmt.format(result.totalCost)}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
               <dt>Grants + family</dt>
-              <dd className="text-2xl font-bold">{money.format(result.freeAndFamily)}</dd>
+              <dd className="text-2xl font-bold">{moneyFmt.format(result.freeAndFamily)}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
               <dt>Money still needed</dt>
-              <dd className="text-2xl font-bold">{money.format(result.stillNeeded)}</dd>
+              <dd className="text-2xl font-bold">{moneyFmt.format(result.stillNeeded)}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
               <dt>Loan monthly payment</dt>
-              <dd className="text-2xl font-bold">{money.format(result.monthlyPayment)}</dd>
+              <dd className="text-2xl font-bold">{moneyFmt.format(result.monthlyPayment)}</dd>
             </div>
           </dl>
           <p className="mt-6 text-lg font-semibold leading-8">{verdict}</p>
@@ -496,7 +548,7 @@ function MoneyPlan() {
         <GradBuddyPlan />
       )}
 
-      <div className="mt-6 grid gap-6 md:grid-cols-2">
+      <div className="mt-6 grid items-stretch gap-6 md:grid-cols-2">
         <CheckList
           title="Free help checklist"
           items={[
@@ -771,8 +823,9 @@ function useSharedCountry(siteLang: string) {
   useEffect(() => {
     if (manualLang === siteLang) return;
     const mapped = LANG_TO_COUNTRY[siteLang];
-    if (mapped) setCountryState(mapped);
+    if (mapped) { setCountryState(mapped); syncProfileToCountry(mapped); }
   }, [siteLang, manualLang]);
+  useEffect(() => { if (readStudentProfile().country !== country) syncProfileToCountry(country); }, [country]);
   useEffect(() => {
     try {
       localStorage.setItem("clearread-form-country", country);
@@ -791,6 +844,7 @@ function useSharedCountry(siteLang: string) {
     return () => window.removeEventListener("clearread-form-country", onCountry);
   }, []);
   const pickCountry = (code: string) => {
+    syncProfileToCountry(code);
     setCountryState(code);
     setManualLang(siteLang);
     window.dispatchEvent(new CustomEvent("clearread-form-country", { detail: { country: code, manualLang: siteLang } }));
@@ -814,7 +868,9 @@ function countryLabelFor(country: string, siteLang: string) {
 }
 
 function CountryPicker({ country, siteLang, onPick }: { country: string; siteLang: string; onPick: (code: string) => void }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => countryLabelFor(country, siteLang));
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { if (!editing) setQuery(countryLabelFor(country, siteLang)); }, [country, siteLang, editing]);
   const matches = COUNTRIES.filter((c) =>
     c.name.toLowerCase().includes(query.trim().toLowerCase()),
   ).slice(0, 8);
@@ -823,8 +879,11 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
       <label className="block w-full max-w-xl text-base font-semibold">
         Country{" "}
         <span data-no-translate>— {countryLabelFor(country, siteLang)}</span>
+        <span className="relative mt-2 block">
         <input
           value={query}
+          onFocus={() => { setEditing(true); setQuery(""); }}
+          onBlur={() => window.setTimeout(() => setEditing(false), 150)}
           onChange={(event) => {
             setQuery(event.target.value);
             const exact = COUNTRIES.find(
@@ -834,10 +893,19 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
           }}
           placeholder="Search country…"
           aria-label="Search country"
-          className="mt-2 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg"
+          className="min-h-12 w-full rounded-lg border border-input bg-card px-3 pr-12 text-lg"
         />
+        {query && (
+          <button type="button" aria-label="Clear country search"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => { setQuery(""); setEditing(true); }}
+            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-input bg-background text-base font-bold">
+            ×
+          </button>
+        )}
+        </span>
       </label>
-      {query.trim() && (
+      {editing && query.trim() && (
         <div className="mt-3 flex max-w-xl flex-wrap gap-2">
           {matches.length === 0 && (
             <p className="text-base text-muted-foreground">No country found. Try Pakistan, Italy or Spain.</p>
@@ -847,7 +915,7 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
               key={c.code}
               type="button"
               data-no-translate
-              onClick={() => { onPick(c.code); setQuery(""); }}
+              onClick={() => { onPick(c.code); setEditing(false); setQuery(countryLabelFor(c.code, siteLang)); }}
               className={`min-h-11 rounded-lg border px-4 text-base font-semibold ${c.code === country ? "border-primary bg-accent" : "border-input bg-card"}`}
             >
               {countryLabelFor(c.code, siteLang)}
@@ -926,8 +994,8 @@ function FormHelp() {
         )}
       </p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+      <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-2">
+        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <h2 className="text-2xl font-bold">What the words mean</h2>
           <dl className="mt-5 space-y-4">
             {guide.fields.map(([word, meaning, keepOriginal]) => (
@@ -1197,13 +1265,16 @@ function LanguageHelp() {
       title="Language Help"
       intro="Choose your country, paste school text and translate it into your selected language. School words follow your country — Italian words appear only if you choose Italy. Translation uses free translator services only when you press Translate."
     >
-      <CountryPicker country={country} siteLang={siteLang} onPick={pickCountry} />
+      <div className="flex flex-wrap items-end gap-4">
+        <CountryPicker country={country} siteLang={siteLang} onPick={pickCountry} />
+        <SamplePill onClick={() => setText("La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.")} />
+      </div>
       <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">
         Showing school words for <strong data-no-translate>{countryLabelFor(country, siteLang)}</strong>{" "}
         in <strong data-no-translate>{sourceLabel}</strong>. This country is shared with Form Help.
       </p>
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+      <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-2">
+        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <label className="block text-base font-semibold" htmlFor="school-text">
             School text
           </label>
@@ -1262,8 +1333,16 @@ function LanguageHelp() {
           {status && <p className="mt-3 text-base font-semibold" role="status">{status}</p>}
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-live="polite">
+        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-live="polite">
           <h2 className="text-2xl font-bold">Translation</h2>
+          {loading ? (
+            <div className="mt-4 min-h-40 space-y-3" aria-label="Translating…">
+              <div className="h-5 w-11/12 animate-pulse rounded bg-secondary" />
+              <div className="h-5 w-4/5 animate-pulse rounded bg-secondary" />
+              <div className="h-5 w-3/5 animate-pulse rounded bg-secondary" />
+              <p className="text-base font-semibold text-muted-foreground">Translating…</p>
+            </div>
+          ) : (
           <p
             className="mt-4 min-h-40 whitespace-pre-wrap text-lg leading-9"
             lang={target}
@@ -1272,7 +1351,24 @@ function LanguageHelp() {
           >
             {result || "Your translation will appear here."}
           </p>
-          {result && <CopyButton text={result} label="Copy translation" />}
+          )}
+          {result && !loading && (
+            <div className="flex flex-wrap gap-3">
+              <CopyButton text={result} label="Copy translation" />
+              <button type="button"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-4 text-sm font-bold hover:bg-secondary"
+                onClick={() => {
+                  try {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(result);
+                    utterance.lang = target;
+                    window.speechSynthesis.speak(utterance);
+                  } catch { /* browser TTS unavailable */ }
+                }}>
+                Listen
+              </button>
+            </div>
+          )}
           {foundWords.length > 0 && (
             <div className="mt-7 border-t border-border pt-5">
               <h3 className="text-xl font-bold">School words found</h3>
@@ -1305,13 +1401,14 @@ function LanguageHelp() {
 }
 
 function GradePlan() {
-  const [scale, setScale] = useState<10 | 100 | 4>(10);
-  const [grades, setGrades] = useState("6, 7, 5, 8");
-  const [target, setTarget] = useState("7");
+  const [scale, setScale] = useState<GradeScale>(() => readStudentProfile().gradeScale);
+  const [grades, setGrades] = useState(() => (scale === 100 ? "60, 70, 55, 80" : scale === 4 ? "2.5, 3.0, 2.0, 3.5" : "6, 7, 5, 8"));
+  const [target, setTarget] = useState(() => (scale === 100 ? "70" : scale === 4 ? "2.8" : "7"));
   const [futureCount, setFutureCount] = useState("2");
   const max = scale;
   const example = scale === 10 ? "6, 7, 5, 8" : scale === 100 ? "60, 70, 55, 80" : "2.5, 3.0, 2.0, 3.5";
-  const switchScale = (next: 10 | 100 | 4) => {
+  const switchScale = (next: GradeScale) => {
+    updateStudentProfile({ gradeScale: next });
     if (next === scale) return;
     const convert = (v: number) => Math.round((v / scale) * next * 100) / 100;
     const values = (grades.match(/\d+(?:[.,]\d+)?/g) ?? []).map((v) => convert(Number(v.replace(",", "."))));
@@ -1349,6 +1446,7 @@ function GradePlan() {
     >
       <div className="mb-6 flex flex-wrap items-center gap-3" role="group" aria-label="Grading scale">
         <span className="text-base font-bold">Grading scale</span>
+        <SamplePill onClick={() => { setGrades(example); setTarget(scale === 100 ? "70" : scale === 4 ? "2.8" : "7"); setFutureCount("2"); }} />
         {([10, 100, 4] as const).map((value) => (
           <button key={value} type="button" aria-pressed={scale === value} onClick={() => switchScale(value)}
             className={`min-h-11 rounded-full border px-5 text-base font-bold ${scale === value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>
@@ -1356,8 +1454,8 @@ function GradePlan() {
           </button>
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+      <div className="grid items-stretch gap-6 lg:grid-cols-2">
+        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <label className="block text-base font-semibold" htmlFor="grades">Your grades</label>
           <input id="grades" value={grades} onChange={(event) => setGrades(event.target.value)} placeholder={example}
             className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg" />
@@ -1366,7 +1464,7 @@ function GradePlan() {
             <Field label="Future grades count" value={futureCount} onChange={setFutureCount} min="1" step="1" />
           </div>
         </section>
-        <section className="rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
+        <section className="flex h-full flex-col rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
           <h2 className="text-2xl font-bold">Your plan</h2>
           <p className="mt-5 text-lg leading-8">
             Grades counted: <strong>{result.values.length}</strong><br />
@@ -1426,8 +1524,8 @@ function LocalHelp() {
       title="Local Help"
       intro="Find real help near your school without fake listings. ClearStudent makes a safe search and gives you questions to ask the school office, library or Comune."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+      <div className="grid items-stretch gap-6 lg:grid-cols-2">
+        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <h2 className="text-2xl font-bold">Search near you</h2>
           <label className="mt-5 block text-base font-semibold">
             What do you need?

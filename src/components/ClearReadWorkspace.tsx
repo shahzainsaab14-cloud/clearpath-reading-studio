@@ -51,7 +51,7 @@ import {
   StudentHelpSection,
   type StudentSection,
 } from "@/components/StudentHelpSections";
-import { LanguageSetting } from "@/components/LanguageSetting";
+import { LanguageSetting, freeTranslate, initialSiteLanguage } from "@/components/LanguageSetting";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -187,6 +187,42 @@ export function ClearReadWorkspace() {
   const [currentSentence, setCurrentSentence] = useState(0);
   const [keyDetailsOpen, setKeyDetailsOpen] = useState(false);
   const [keySelection, setKeySelection] = useState<{ documentText: string; index: number } | null>(null);
+  const [siteLang, setSiteLang] = useState(initialSiteLanguage);
+  const [docTranslation, setDocTranslation] = useState("");
+  const [docTranslateStatus, setDocTranslateStatus] = useState("");
+  const [docTranslating, setDocTranslating] = useState(false);
+  useEffect(() => {
+    const onLang = (event: Event) => setSiteLang((event as CustomEvent<string>).detail || "en");
+    window.addEventListener("clearread-language", onLang);
+    return () => window.removeEventListener("clearread-language", onLang);
+  }, []);
+  useEffect(() => { setDocTranslation(""); setDocTranslateStatus(""); }, [documentData.text, siteLang]);
+  const translateDocument = async () => {
+    const target = siteLang === "en" ? "it" : siteLang;
+    const lower = ` ${documentData.text.toLowerCase()} `;
+    const italianHits = [" il ", " la ", " di ", " che ", " scuola ", " studenti ", " entro "].filter((w) => lower.includes(w)).length;
+    const englishHits = [" the ", " and ", " school ", " students ", " please "].filter((w) => lower.includes(w)).length;
+    const source = italianHits > englishHits && target !== "it" ? "it" : "en";
+    setDocTranslating(true);
+    setDocTranslateStatus("Translating…");
+    setDocTranslation("");
+    try {
+      const clean = documentData.text.replace(/\s+/g, " ").trim().slice(0, 2400);
+      const chunks = clean.match(/.{1,380}(\s|$)/g) ?? [clean];
+      const out: string[] = [];
+      for (const chunk of chunks) {
+        const translated = await freeTranslate(source, target, chunk.trim());
+        if (!translated) throw new Error("busy");
+        out.push(translated);
+      }
+      setDocTranslation(out.join(" "));
+      setDocTranslateStatus("Done. Check important dates and numbers with the school office.");
+    } catch {
+      setDocTranslateStatus("Translator is busy today. Try again later, or use the school words below.");
+    } finally {
+      setDocTranslating(false);
+    }
+  };
 
   const focusContainerRef = useRef<HTMLDivElement>(null);
   const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([]);
@@ -860,21 +896,6 @@ export function ClearReadWorkspace() {
             Pick what you need. Each part is simple: read documents, plan money, understand
             forms, translate school words, check grades, or find free help near you.
           </p>
-          <button
-            type="button"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-base font-bold text-primary-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
-            onClick={() => {
-              setStudentSection("read");
-              setControlsOpen(false);
-              requestAnimationFrame(() =>
-                document
-                  .getElementById("reading-workspace")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-              );
-            }}
-          >
-            Read / Continue →
-          </button>
           <div className="mt-8 space-y-8">
             {([
               ["1 · Understand School", [
@@ -1239,6 +1260,23 @@ export function ClearReadWorkspace() {
                 </button>
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-3 px-1 pb-3 print:hidden">
+              <button
+                type="button"
+                disabled={docTranslating}
+                onClick={translateDocument}
+                className="min-h-11 rounded-full border border-primary px-5 text-sm font-bold text-primary hover:bg-accent disabled:opacity-50"
+              >
+                {docTranslating ? "Translating…" : "Translate this document"}
+              </button>
+              {docTranslateStatus && <p className="text-sm font-semibold" role="status">{docTranslateStatus}</p>}
+            </div>
+            {docTranslation && (
+              <section className="mx-1 mb-4 rounded-xl border border-primary/30 bg-accent p-5 print:hidden" aria-live="polite">
+                <h2 className="text-lg font-bold">Translation</h2>
+                <p className="mt-3 whitespace-pre-wrap text-base leading-8" data-no-translate lang={siteLang === "en" ? "it" : siteLang}>{docTranslation}</p>
+              </section>
+            )}
 
             <article className="document-sheet" data-no-translate>
               <header className="sheet-meta">

@@ -1077,3 +1077,19 @@ html { scroll-padding-top: 172px; }
 .student-help { padding-top: 32px; }
 .student-help h1, .student-help h2, #student-sections, #reading-workspace { scroll-margin-top: 172px; }
 @media (min-width: 640px) { .student-help { padding-top: 40px; } }
+
+/* Zero-mercy teardown: no native number spinners, clean print */
+input.no-number-spinner::-webkit-outer-spin-button,
+input.no-number-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input.no-number-spinner { -moz-appearance: textfield; appearance: textfield; }
+@media print {
+  .app-header, .student-topbar, .clearread-hero, .telemetry-bar,
+  .language-picker, .document-toolbar, .control-rail, .reading-help,
+  .student-help button, .student-help input, .student-help select,
+  .student-help textarea, .student-help a[href^="https://www.google.com/search"] {
+    display: none !important;
+  }
+  .student-help { padding: 0 !important; max-width: none !important; }
+  .student-help .help-card { break-inside: avoid; box-shadow: none !important; }
+  body { background: #fff !important; }
+}
