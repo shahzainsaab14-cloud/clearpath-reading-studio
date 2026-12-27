@@ -52,6 +52,7 @@ import {
   type StudentSection,
 } from "@/components/StudentHelpSections";
 import { LanguageSetting, PrivacyHeaderBadge, TranslatePrivacyBadge, freeTranslate, initialSiteLanguage } from "@/components/LanguageSetting";
+import { STUDENT_PROFILE_EVENT, readStudentProfile, updateStudentProfile, type StudentProfile } from "@/components/studentProfile";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
   atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
@@ -191,6 +192,15 @@ export function ClearReadWorkspace() {
   const [docTranslation, setDocTranslation] = useState("");
   const [docTranslateStatus, setDocTranslateStatus] = useState("");
   const [docTranslating, setDocTranslating] = useState(false);
+  const [planProfile, setPlanProfile] = useState<StudentProfile>(() => readStudentProfile());
+  useEffect(() => {
+    const onProfile = (event: Event) => {
+      const detail = (event as CustomEvent<StudentProfile>).detail;
+      if (detail) setPlanProfile(detail);
+    };
+    window.addEventListener(STUDENT_PROFILE_EVENT, onProfile);
+    return () => window.removeEventListener(STUDENT_PROFILE_EVENT, onProfile);
+  }, []);
   useEffect(() => {
     const onLang = (event: Event) => setSiteLang((event as CustomEvent<string>).detail || "en");
     window.addEventListener("clearread-language", onLang);
@@ -427,6 +437,21 @@ export function ClearReadWorkspace() {
     },
     [releaseAudio],
   );
+
+  const goSection = (section: StudentSection | "home") => {
+    if (section !== "read") stopSpeech();
+    setStudentSection(section);
+    setControlsOpen(false);
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+  };
+  const decodeFormTerms = () => {
+    const clean = documentData.text.replace(/\s+/g, " ").trim();
+    const sentences = clean.match(/[^.!?]+[.!?]+/g) ?? [clean];
+    const keywords = ["deadline","form","document","signature","sign","office","enrol","fee","payment","scadenza","modulo","documento","firma","segreteria","iscrizione"];
+    const picked = sentences.filter((x) => keywords.some((k) => x.toLowerCase().includes(k))).slice(0, 2).join(" ").trim();
+    updateStudentProfile({ formSentence: (picked || sentences[0] || clean).slice(0, 480) });
+    goSection("form");
+  };
 
   const startBrowserSpeech = useCallback(
     (index: number, session: number, message = "Browser voice fallback") => {
@@ -874,6 +899,33 @@ export function ClearReadWorkspace() {
       </nav>
       )}
 
+      {(planProfile.moneyGap || planProfile.gradeAverage || planProfile.formSentence) && (
+        <section className="mx-auto mt-6 max-w-[1200px] px-4 print:hidden sm:px-6" aria-label="Your student plan">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/30 bg-accent p-4">
+            <strong className="text-base">Your student plan</strong>
+            <span className="text-sm text-muted-foreground">Next step:</span>
+            {planProfile.moneyGap ? (
+              <button type="button" onClick={() => { updateStudentProfile({ localNeed: "scholarship student help" }); goSection("local"); }}
+                className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground">
+                Need help covering <span data-no-translate>{new Intl.NumberFormat("en-IE", { style: "currency", currency: planProfile.moneyGapCurrency || "EUR", maximumFractionDigits: 0 }).format(planProfile.moneyGap)}</span>? Check free textbooks &amp; local grants in Local Help →
+              </button>
+            ) : null}
+            {planProfile.gradeAverage ? (
+              <button type="button" onClick={() => goSection("grade")}
+                className="min-h-11 rounded-full border border-primary bg-card px-4 text-sm font-bold text-primary">
+                Average now <span data-no-translate>{planProfile.gradeAverage.toFixed(2)}</span> · target <span data-no-translate>{(planProfile.gradeTarget || 0).toFixed(2)}</span> — Grade Plan →
+              </button>
+            ) : null}
+            {planProfile.formSentence ? (
+              <button type="button" onClick={() => goSection("form")}
+                className="min-h-11 rounded-full border border-primary bg-card px-4 text-sm font-bold text-primary">
+                Decode form terms →
+              </button>
+            ) : null}
+          </div>
+        </section>
+      )}
+
       {studentSection === "home" ? (
         <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearStudent can do">
           <h2 className="text-2xl font-bold tracking-tight">Your student toolkit — 3 simple steps</h2>
@@ -922,7 +974,7 @@ export function ClearReadWorkspace() {
           </div>
         </section>
       ) : studentSection !== "read" ? (
-        <StudentHelpSection section={studentSection} />
+        <StudentHelpSection section={studentSection} onNavigate={goSection} />
       ) : (
         <>
       <section className="telemetry-bar print:hidden" aria-label="Document readability summary">
@@ -1253,6 +1305,13 @@ export function ClearReadWorkspace() {
                 className="min-h-11 rounded-full border border-primary px-5 text-sm font-bold text-primary hover:bg-accent disabled:opacity-50"
               >
                 {docTranslating ? "Translating…" : "Translate this document"}
+              </button>
+              <button
+                type="button"
+                onClick={decodeFormTerms}
+                className="min-h-11 rounded-full border border-primary px-5 text-sm font-bold text-primary hover:bg-accent"
+              >
+                Decode form terms
               </button>
               {docTranslateStatus && <p className="text-sm font-semibold" role="status">{docTranslateStatus}</p>}
               <TranslatePrivacyBadge />

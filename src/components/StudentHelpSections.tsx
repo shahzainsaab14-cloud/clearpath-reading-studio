@@ -424,7 +424,7 @@ function SamplePill({ onClick }: { onClick: () => void }) {
   );
 }
 
-function MoneyPlan() {
+function MoneyPlan({ onNavigate }: { onNavigate?: (section: StudentSection) => void }) {
   const profile = useStudentProfile();
   const currency = profile.currency;
   const symbol = CURRENCY_SYMBOL[currency];
@@ -435,12 +435,24 @@ function MoneyPlan() {
   const [mode, setMode] = useState<"local" | "gradbuddy">("local");
   const [years, setYears] = useState("3");
   const [tuition, setTuition] = useState("1500");
-  const [living, setLiving] = useState("4500");
+  const [living, setLiving] = useState("2500");
   const [grants, setGrants] = useState("1000");
   const [family, setFamily] = useState("2000");
-  const [loan, setLoan] = useState("5000");
+  const [loan, setLoan] = useState("2000");
   const [interest, setInterest] = useState("4");
   const [loanYears, setLoanYears] = useState("5");
+  const [preset, setPreset] = useState("commuter");
+  const moneyPresets: Array<[string, string, Record<string,string>]> = [
+    ["commuter", "Commuter Student", { years:"3", tuition:"1500", living:"2500", grants:"1000", family:"2000", loan:"2000", interest:"4", loanYears:"5" }],
+    ["dorm", "Out-of-Town Dorm Student", { years:"3", tuition:"3000", living:"8000", grants:"2000", family:"3000", loan:"9000", interest:"4", loanYears:"7" }],
+    ["working", "Working Part-Time", { years:"4", tuition:"1500", living:"4500", grants:"500", family:"1000", loan:"4000", interest:"4", loanYears:"5" }],
+  ];
+  const applyPreset = (id: string, values: Record<string,string>) => {
+    setPreset(id); setMode("local");
+    setYears(values.years); setTuition(values.tuition); setLiving(values.living);
+    setGrants(values.grants); setFamily(values.family); setLoan(values.loan);
+    setInterest(values.interest); setLoanYears(values.loanYears);
+  };
 
   const result = useMemo(() => {
     const studyYears = Math.max(1, numberValue(years));
@@ -467,6 +479,15 @@ function MoneyPlan() {
         ? "Possible plan: the loan covers the gap. Check the monthly payment is safe before you sign."
         : `Not covered yet: you still need ${moneyFmt.format(result.gapAfterLoan)}. Look for more grants, cheaper living costs, part-time work, or a smaller-cost school.`;
 
+  const uncovered = result.gapAfterLoan > 0 ? result.gapAfterLoan : result.stillNeeded;
+  useEffect(() => {
+    if (uncovered > 0 && (profile.moneyGap !== uncovered || profile.moneyGapCurrency !== currency)) {
+      updateStudentProfile({ moneyGap: uncovered, moneyGapCurrency: currency });
+    } else if (uncovered === 0 && profile.moneyGap) {
+      updateStudentProfile({ moneyGap: undefined });
+    }
+  }, [uncovered, currency, profile.moneyGap, profile.moneyGapCurrency]);
+
   return (
     <SectionShell
       icon={<WalletCards size={28} aria-hidden="true" />}
@@ -480,6 +501,15 @@ function MoneyPlan() {
         ] as const).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
             className={`min-h-12 flex-1 rounded-xl border px-4 text-base font-bold ${mode === value ? "border-primary bg-primary text-primary-foreground shadow" : "border-transparent bg-transparent"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="mb-4 flex flex-wrap items-center gap-3" role="group" aria-label="Student presets">
+        <span className="text-base font-bold">Start with a student like you</span>
+        {moneyPresets.map(([id, label, values]) => (
+          <button key={id} type="button" aria-pressed={preset === id} onClick={() => applyPreset(id, values)}
+            className={`min-h-11 rounded-full border px-5 text-base font-bold ${preset === id ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>
             {label}
           </button>
         ))}
@@ -543,6 +573,13 @@ function MoneyPlan() {
             Estimate only. Always read the real loan contract and ask an adult or school office
             before signing.
           </p>
+          {uncovered > 0 && onNavigate && (
+            <button type="button"
+              onClick={() => { updateStudentProfile({ moneyGap: uncovered, moneyGapCurrency: currency, localNeed: "scholarship student help" }); onNavigate("local"); }}
+              className="mt-5 min-h-12 rounded-lg bg-primary px-5 text-left text-base font-bold text-primary-foreground help-primary-button">
+              Need help covering <span data-no-translate>{moneyFmt.format(uncovered)}</span>? Check free textbooks &amp; local grants in Local Help →
+            </button>
+          )}
         </section>
       </div>
       ) : (
@@ -965,8 +1002,10 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
 
 function FormHelp() {
   const siteLang = useSiteLanguage();
+  const profile = useStudentProfile();
   const [formType, setFormType] = useState<FormType>("school");
-  const [paste, setPaste] = useState("");
+  const [paste, setPaste] = useState(() => readStudentProfile().formSentence || "");
+  useEffect(() => { if (profile.formSentence) setPaste(profile.formSentence); }, [profile.formSentence]);
   const [simple, setSimple] = useState("");
   const [simpleStatus, setSimpleStatus] = useState("");
   const [simpleLoading, setSimpleLoading] = useState(false);
@@ -1440,6 +1479,7 @@ function LanguageHelp() {
 }
 
 function GradePlan() {
+  const profile = useStudentProfile();
   const [scale, setScale] = useState<GradeScale>(() => readStudentProfile().gradeScale);
   const [grades, setGrades] = useState(() => (scale === 100 ? "60, 70, 55, 80" : scale === 4 ? "2.5, 3.0, 2.0, 3.5" : "6, 7, 5, 8"));
   const [target, setTarget] = useState(() => (scale === 100 ? "70" : scale === 4 ? "2.8" : "7"));
@@ -1469,6 +1509,16 @@ function GradePlan() {
       : targetValue;
     return { values, average, neededAverage, future, targetValue };
   }, [futureCount, grades, target, max]);
+  useEffect(() => {
+    if (result.values.length && (profile.gradeAverage !== result.average || profile.gradeTarget !== result.targetValue)) {
+      updateStudentProfile({ gradeAverage: result.average, gradeTarget: result.targetValue });
+    }
+  }, [result.average, result.targetValue, result.values.length]);
+  const gradePresets: Array<[string, string, string, string]> = scale === 100
+    ? [["steady","Steady student","65, 70, 72, 68","75","2"],["catching","Catching up","45, 52, 58, 60","65","3"],["top","Top target","82, 88, 85, 90","90","2"]]
+    : scale === 4
+      ? [["steady","Steady student","2.6, 2.8, 2.9, 2.7","3.0","2"],["catching","Catching up","1.8, 2.1, 2.3, 2.4","2.6","3"],["top","Top target","3.3, 3.5, 3.4, 3.6","3.6","2"]]
+      : [["steady","Steady student","6, 7, 7, 6","7","2"],["catching","Catching up","4, 5, 6, 6","6.5","3"],["top","Top target","8, 9, 8, 9","9","2"]];
   const message =
     result.values.length === 0
       ? `Write your grades first, for example: ${example}.`
@@ -1490,6 +1540,15 @@ function GradePlan() {
           <button key={value} type="button" aria-pressed={scale === value} onClick={() => switchScale(value)}
             className={`min-h-11 rounded-full border px-5 text-base font-bold ${scale === value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>
             {value === 10 ? "0–10" : value === 100 ? "0–100%" : "4.0 GPA"}
+          </button>
+        ))}
+      </div>
+      <div className="mb-6 flex flex-wrap items-center gap-3" role="group" aria-label="Grade presets">
+        <span className="text-base font-bold">Start with a student like you</span>
+        {gradePresets.map(([id, label, g, t, f]) => (
+          <button key={id} type="button" onClick={() => { setGrades(g); setTarget(t); setFutureCount(f); }}
+            className="min-h-11 rounded-full border border-input bg-card px-5 text-base font-bold hover:bg-accent">
+            {label}
           </button>
         ))}
       </div>
@@ -1523,8 +1582,10 @@ function GradePlan() {
 
 function LocalHelp() {
   const siteLang = useSiteLanguage();
+  const profile = useStudentProfile();
   const [city, setCity] = useState("");
-  const [need, setNeed] = useState("free school books");
+  const [need, setNeed] = useState(() => readStudentProfile().localNeed || "free school books");
+  useEffect(() => { if (profile.localNeed) setNeed(profile.localNeed); }, [profile.localNeed]);
   const placeFallback: Record<string, string> = { it: "la tua città", es: "tu ciudad", ur: "آپ کا شہر" };
   const place = city.trim() || placeFallback[siteLang] || "your city";
   const q = (extra: string) => `https://www.google.com/search?q=${encodeURIComponent(`${need} ${place} ${extra}`)}`;
@@ -1568,7 +1629,7 @@ function LocalHelp() {
           <h2 className="text-2xl font-bold">Search near you</h2>
           <label className="mt-5 block text-base font-semibold">
             What do you need?
-            <select value={need} onChange={(event) => setNeed(event.target.value)}
+            <select value={need} onChange={(event) => { setNeed(event.target.value); updateStudentProfile({ localNeed: event.target.value }); }}
               className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg">
               <option value="free school books">Free school books</option>
               <option value="free study place library">Free study place / library</option>
@@ -1631,8 +1692,8 @@ function LocalHelp() {
   );
 }
 
-export function StudentHelpSection({ section }: { section: Exclude<StudentSection, "read"> }) {
-  if (section === "money") return <MoneyPlan />;
+export function StudentHelpSection({ section, onNavigate }: { section: Exclude<StudentSection, "read">; onNavigate?: (section: StudentSection) => void }) {
+  if (section === "money") return <MoneyPlan onNavigate={onNavigate} />;
   if (section === "form") return <FormHelp />;
   if (section === "language") return <LanguageHelp />;
   if (section === "grade") return <GradePlan />;

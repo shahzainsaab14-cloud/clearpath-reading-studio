@@ -8,6 +8,13 @@ export type StudentProfile = {
   country: string;
   currency: CurrencyCode;
   gradeScale: GradeScale;
+  // Guided-plan shared state: one connected student plan across tabs.
+  moneyGap?: number;
+  moneyGapCurrency?: CurrencyCode;
+  localNeed?: string;
+  formSentence?: string;
+  gradeAverage?: number;
+  gradeTarget?: number;
 };
 
 export const STUDENT_PROFILE_KEY = "clearstudent-student-profile";
@@ -58,6 +65,12 @@ export function readStudentProfile(): StudentProfile {
       country: typeof parsed.country === "string" && parsed.country ? parsed.country : "IT",
       currency: parsed.currency === "USD" || parsed.currency === "GBP" ? parsed.currency : "EUR",
       gradeScale: parsed.gradeScale === 100 || parsed.gradeScale === 4 ? parsed.gradeScale : 10,
+      moneyGap: typeof parsed.moneyGap === "number" && parsed.moneyGap > 0 ? parsed.moneyGap : undefined,
+      moneyGapCurrency: parsed.moneyGapCurrency === "USD" || parsed.moneyGapCurrency === "GBP" ? parsed.moneyGapCurrency : "EUR",
+      localNeed: typeof parsed.localNeed === "string" && parsed.localNeed ? parsed.localNeed : undefined,
+      formSentence: typeof parsed.formSentence === "string" && parsed.formSentence ? parsed.formSentence.slice(0, 480) : undefined,
+      gradeAverage: typeof parsed.gradeAverage === "number" && parsed.gradeAverage > 0 ? parsed.gradeAverage : undefined,
+      gradeTarget: typeof parsed.gradeTarget === "number" && parsed.gradeTarget > 0 ? parsed.gradeTarget : undefined,
     };
   } catch {
     return { ...DEFAULT_PROFILE };
