@@ -852,7 +852,7 @@ export function ClearReadWorkspace() {
           {STUDENT_SECTIONS.map((section) => (
             <Fragment key={section.id}>
             {section.group && (
-              <span className="flex items-center whitespace-nowrap px-1 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">{section.group}</span>
+              <span className="student-topbar-group flex items-center whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground">{section.group}</span>
             )}
             <button
               key={section.id}
@@ -898,7 +898,7 @@ export function ClearReadWorkspace() {
             ] as Array<[string, Array<[StudentSection, string, string]>]>).map(([group, cards]) => (
               <div key={group}>
                 <h3 className="text-sm font-extrabold uppercase tracking-[0.12em] text-primary">{group}</h3>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div className="mt-3 grid items-end gap-4 sm:grid-cols-2">
                   {cards.map(([id, title, text]) => (
                     <button
                       key={id}

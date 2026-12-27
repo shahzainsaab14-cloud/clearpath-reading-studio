@@ -1093,3 +1093,26 @@ input.no-number-spinner { -moz-appearance: textfield; appearance: textfield; }
   .student-help .help-card { break-inside: avoid; box-shadow: none !important; }
   body { background: #fff !important; }
 }
+
+
+/* 5-tweak polish: nav fits 1366px, equal-height cards */
+.student-topbar-inner {
+  max-width: 1360px;
+  gap: 4px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.student-topbar-inner::-webkit-scrollbar { display: none; }
+.student-topbar-button {
+  flex: 0 1 auto;
+  min-height: 42px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.student-topbar-group { padding-inline: 2px; }
+@media (min-width: 1100px) {
+  .student-topbar-inner { overflow-x: visible; flex-wrap: nowrap; justify-content: center; }
+}
+.student-help .grid.items-stretch > .help-card,
+.student-help .grid.items-stretch > section { height: 100%; }

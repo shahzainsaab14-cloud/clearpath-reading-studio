@@ -473,13 +473,13 @@ function MoneyPlan() {
       title="Money Plan"
       intro="See the full school cost in simple numbers. This includes free help and scholarships, so you do not plan a loan before checking free money first."
     >
-      <div className="mb-6 flex flex-wrap gap-3" role="group" aria-label="Choose one way to plan">
+      <div className="mb-6 flex flex-wrap gap-2 rounded-2xl border border-border bg-secondary/60 p-2" role="group" aria-label="Choose one way to plan">
         {([
           ["local", "Simple Local Budget"],
           ["gradbuddy", "US University Estimator (GradBuddy)"],
         ] as const).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
-            className={`min-h-12 rounded-full border px-6 text-base font-bold ${mode === value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>
+            className={`min-h-12 flex-1 rounded-xl border px-4 text-base font-bold ${mode === value ? "border-primary bg-primary text-primary-foreground shadow" : "border-transparent bg-transparent"}`}>
             {label}
           </button>
         ))}
@@ -501,7 +501,7 @@ function MoneyPlan() {
           <h2 className="flex items-center gap-2 text-2xl font-bold">
             <Calculator aria-hidden="true" /> Your numbers
           </h2>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <div className="mt-6 grid items-end gap-5 sm:grid-cols-2">
             <Field label="Years of study" value={years} onChange={setYears} suffix="years" min="1" step="1" />
             <Field label="Tuition and fees each year" value={tuition} onChange={setTuition} suffix={`${symbol} / year`} />
             <Field label="Living, books and transport each year" value={living} onChange={setLiving} suffix={`${symbol} / year`} />
@@ -1498,7 +1498,7 @@ function GradePlan() {
           <label className="block text-base font-semibold" htmlFor="grades">Your grades</label>
           <input id="grades" value={grades} onChange={(event) => setGrades(event.target.value)} placeholder={example}
             className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg" />
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+          <div className="mt-5 grid items-end gap-5 sm:grid-cols-2">
             <Field label="Target average" value={target} onChange={setTarget} min="0" step="0.1" />
             <Field label="Future grades count" value={futureCount} onChange={setFutureCount} min="1" step="1" />
           </div>
@@ -1600,24 +1600,25 @@ function LocalHelp() {
             website for “free” help.
           </p>
         </section>
-        <div className="space-y-6">
-          <CheckList title="Places to ask" items={[
-            "School office (segreteria)",
-            "School library and public library",
-            "Comune social services / education office",
-            "Teacher or school counsellor",
-            "Local charity or community centre",
-          ]} />
-          <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
-            <h2 className="text-2xl font-bold">Email template to copy</h2>
-            <p className="mt-4 whitespace-pre-wrap rounded-lg bg-secondary p-4 text-base leading-7" data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{email}</p>
+        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+          <h2 className="text-2xl font-bold">Places to ask</h2>
+          <ul className="mt-4 space-y-3 text-base leading-7">
+            {["School office (segreteria)", "School library and public library", "Comune social services / education office", "Teacher or school counsellor", "Local charity or community centre"].map((place) => (
+              <li key={place} className="flex items-start gap-3"><span aria-hidden="true" className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-primary" />{place}</li>
+            ))}
+          </ul>
+          <div className="mt-auto pt-8">
+            <h3 className="text-xl font-bold">Email template to copy</h3>
+            <p className="mt-3 whitespace-pre-wrap rounded-lg bg-secondary p-4 text-base leading-7" data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{email}</p>
             <div className="mt-3"><CopyButton text={email} label="Copy email" /></div>
-          </section>
-          <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+          </div>
+        </section>
+      </div>
+      <section className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
             <h2 className="flex items-center gap-2 text-2xl font-bold">
               <BookOpenText aria-hidden="true" /> Questions to copy
             </h2>
-            <div className="mt-5 space-y-4">
+            <div className="mt-5 grid items-stretch gap-4 md:grid-cols-2">
               {questions.map((question) => (
                 <div key={question} className="rounded-lg bg-secondary p-4">
                   <p className="text-base leading-7" data-no-translate lang={siteLang} dir={RTL_LANGS.has(siteLang) ? "rtl" : "ltr"}>{question}</p>
@@ -1625,9 +1626,7 @@ function LocalHelp() {
                 </div>
               ))}
             </div>
-          </section>
-        </div>
-      </div>
+      </section>
     </SectionShell>
   );
 }
