@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickBrowserVoice } from "@/lib/speech";
+import { chunkSpeechText, pickBrowserVoice } from "@/lib/speech";
 
 const voice = (name: string, lang = "en-US", isDefault = false) => ({
   name,
@@ -44,5 +44,23 @@ describe("multilingual fast voice", () => {
     expect(detectSpeechLanguage("यह दस्तावेज़ स्कूल के लिए है", "en")).toBe("hi");
     expect(detectSpeechLanguage("Photosynthesis converts sunlight.", "en")).toBe("en");
     expect(detectSpeechLanguage("Bonjour merci beaucoup.", "fr")).toBe("fr");
+  });
+});
+
+describe("robust fast voice start", () => {
+  it("falls back to the browser default when no voice matches the language", () => {
+    const fallback = voice("Default French", "fr-FR", true);
+    expect(pickBrowserVoice([voice("Google Deutsch", "de-DE"), fallback], "ur")).toBe(fallback);
+    expect(pickBrowserVoice([voice("Google Deutsch", "de-DE")], "ur")).toBeUndefined();
+  });
+
+  it("chunks long sentences with a short first chunk", () => {
+    const long = "Students must report to their assigned rooms at least twenty minutes before each session, and the room allocation list will be displayed outside the main office and near the library entrance from the first of December for every class in the school.";
+    const chunks = chunkSpeechText(long);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks[0]!.length).toBeLessThanOrEqual(90);
+    for (const chunk of chunks.slice(1)) expect(chunk.length).toBeLessThanOrEqual(160);
+    expect(chunks.join(" ")).toContain("assigned rooms");
+    expect(chunkSpeechText("Short one.")).toEqual(["Short one."]);
   });
 });

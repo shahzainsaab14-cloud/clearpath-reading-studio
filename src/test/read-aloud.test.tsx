@@ -47,19 +47,29 @@ class FakeAudio {
 
 class FakeUtterance {
   rate = 1;
+  volume = 1;
+  pitch = 1;
   lang = "";
   voice: { name: string; lang: string; default: boolean } | null = null;
+  onstart: (() => void) | null = null;
   onend: (() => void) | null = null;
-  onerror: (() => void) | null = null;
+  onerror: ((event: { error: string }) => void) | null = null;
   constructor(public text: string) {}
 }
 
 let utterances: FakeUtterance[] = [];
+let voiceList: Array<{ name: string; lang: string; default: boolean }> = [];
+let voiceListeners: Array<() => void> = [];
 let speechMock: {
   cancel: ReturnType<typeof vi.fn>;
   pause: ReturnType<typeof vi.fn>;
   resume: ReturnType<typeof vi.fn>;
   speak: ReturnType<typeof vi.fn>;
+  speaking: boolean;
+  pending: boolean;
+  paused: boolean;
+  addEventListener: (type: string, fn: () => void) => void;
+  removeEventListener: (type: string, fn: () => void) => void;
   getVoices: () => Array<{ name: string; lang: string; default: boolean }>;
 };
 
@@ -81,16 +91,23 @@ beforeEach(() => {
     configurable: true,
     value: vi.fn(),
   });
+  voiceList = [
+    { name: "Default English", lang: "en-US", default: true },
+    { name: "Microsoft Ava Online (Natural)", lang: "en-US", default: false },
+    { name: "Google UK English", lang: "en-GB", default: false },
+  ];
+  voiceListeners = [];
   speechMock = {
     cancel: vi.fn(),
     pause: vi.fn(),
     resume: vi.fn(),
     speak: vi.fn((utterance: FakeUtterance) => utterances.push(utterance)),
-    getVoices: () => [
-      { name: "Default English", lang: "en-US", default: true },
-      { name: "Microsoft Ava Online (Natural)", lang: "en-US", default: false },
-      { name: "Google UK English", lang: "en-GB", default: false },
-    ],
+    speaking: false,
+    pending: false,
+    paused: false,
+    addEventListener: (_type, fn) => { voiceListeners.push(fn); },
+    removeEventListener: (_type, fn) => { voiceListeners = voiceListeners.filter((f) => f !== fn); },
+    getVoices: () => voiceList,
   };
   Object.defineProperty(window, "speechSynthesis", {
     configurable: true,
@@ -135,7 +152,7 @@ describe("read aloud: fast voice primary, quality voice optional", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
     expect(speechMock.pause).toHaveBeenCalledOnce();
-    expect(speechMock.resume).toHaveBeenCalledOnce();
+    expect(speechMock.resume).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "1.25 times reading speed" }));
     await waitFor(() => expect(utterances).toHaveLength(2));
@@ -188,6 +205,32 @@ describe("read aloud: fast voice primary, quality voice optional", () => {
     expect(utterances.length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole("button", { name: "Stop read aloud" }));
     expect(speechMock.cancel).toHaveBeenCalled();
+  });
+
+  it("waits for voiceschanged when the voice list is empty, then speaks", async () => {
+    voiceList = [];
+    render(<ClearReadWorkspace />);
+    await openRead();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(utterances).toHaveLength(0);
+    voiceList = [{ name: "Default English", lang: "en-US", default: true }];
+    act(() => { for (const fn of [...voiceListeners]) fn(); });
+    await waitFor(() => expect(utterances).toHaveLength(1));
+    expect(utterances[0]?.voice?.name).toBe("Default English");
+    fireEvent.click(screen.getByRole("button", { name: "Stop read aloud" }));
+  });
+
+  it("retries once with the default voice when the first utterance errors", async () => {
+    render(<ClearReadWorkspace />);
+    await openRead();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(utterances).toHaveLength(1);
+    act(() => utterances[0]?.onerror?.({ error: "synthesis-failed" }));
+    await waitFor(() => expect(utterances).toHaveLength(2));
+    expect(utterances[1]?.voice?.name).toBe("Default English");
+    expect(utterances[1]?.text).toBe(utterances[0]?.text);
+    expect(speechMock.resume).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Stop read aloud" }));
   });
 
   it("quality mode offers the three English voices and remembers the choice", async () => {

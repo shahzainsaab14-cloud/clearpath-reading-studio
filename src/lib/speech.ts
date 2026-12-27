@@ -15,7 +15,7 @@ export function pickBrowserVoice<T extends BrowserVoice>(
 ): T | undefined {
   const wanted = normalizeLang(language);
   const wantedBase = baseLang(language);
-  return voices
+  const ranked = voices
     .map((voice) => {
       const name = voice.name.toLowerCase();
       const lang = normalizeLang(voice.lang);
@@ -32,7 +32,38 @@ export function pickBrowserVoice<T extends BrowserVoice>(
               : 0;
       return { voice, score: languageScore + quality + (voice.default ? 1 : 0) };
     })
-    .sort((a, b) => b.score - a.score)[0]?.voice;
+    .sort((a, b) => b.score - a.score);
+  // A matching-language voice first; otherwise the browser default (never a
+  // random other-language voice, which can make synthesis fail silently).
+  // No match and no default: return undefined and let the browser choose.
+  return ranked.find((entry) => entry.score >= 800)?.voice ?? voices.find((v) => v.default);
+}
+
+/**
+ * Split one sentence into short speakable chunks. Chrome can silently drop
+ * or stall on long utterances (especially network voices), so the first
+ * chunk is extra short to get audio started fast; later chunks stay under
+ * a safe length. Splits on clause punctuation first, then word boundaries.
+ */
+export function chunkSpeechText(text: string, firstMax = 90, max = 160): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  const chunks: string[] = [];
+  let rest = clean;
+  while (rest.length > (chunks.length === 0 ? firstMax : max)) {
+    const limit = chunks.length === 0 ? firstMax : max;
+    const window = rest.slice(0, limit + 1);
+    let cut = Math.max(
+      window.lastIndexOf(", "), window.lastIndexOf("; "),
+      window.lastIndexOf(": "), window.lastIndexOf(" — "), window.lastIndexOf(" - "),
+    );
+    if (cut < limit * 0.4) cut = window.lastIndexOf(" ");
+    if (cut <= 0) cut = limit;
+    chunks.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).replace(/^[\s,;:—-]+/, "").trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks.filter(Boolean);
 }
 
 // Script is a strong signal: a sentence in Devanagari is Hindi no matter

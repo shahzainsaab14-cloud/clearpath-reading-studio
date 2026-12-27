@@ -44,7 +44,7 @@ import {
   type FontChoice,
   type ReadingDocument,
 } from "@/lib/reading";
-import { detectSpeechLanguage, pickBrowserVoice } from "@/lib/speech";
+import { chunkSpeechText, detectSpeechLanguage, pickBrowserVoice } from "@/lib/speech";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   STUDENT_SECTIONS,
@@ -219,6 +219,7 @@ export function ClearReadWorkspace() {
   const neuralDownloadPercentRef = useRef<number | null>(null);
   const neuralFailedRef = useRef(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speechWatchdogRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const neuralModelRef = useRef<Promise<NeuralModel> | null>(null);
@@ -268,12 +269,19 @@ export function ClearReadWorkspace() {
       ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window) ||
         typeof Audio !== "undefined",
     );
-    // Chrome loads the voice list async; ask now so Play is instant later.
-    window.speechSynthesis?.getVoices();
+    // Chrome loads the voice list async; ask now and listen for
+    // voiceschanged so Play has a real voice ready in the click handler.
+    const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+    const loadVoices = () => { synth?.getVoices(); };
+    loadVoices();
+    synth?.addEventListener?.("voiceschanged", loadVoices);
     return () => {
       speechSessionRef.current += 1;
+      if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+      speechWatchdogRef.current = null;
       releaseAudio();
-      window.speechSynthesis?.cancel();
+      synth?.removeEventListener?.("voiceschanged", loadVoices);
+      synth?.cancel();
     };
   }, [releaseAudio]);
 
@@ -413,6 +421,8 @@ export function ClearReadWorkspace() {
   const stopSpeech = useCallback(
     (reset = true) => {
       speechSessionRef.current += 1;
+      if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+      speechWatchdogRef.current = null;
       releaseAudio();
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
       utteranceRef.current = null;
@@ -454,41 +464,117 @@ export function ClearReadWorkspace() {
       }
       speechEngineRef.current = "browser";
       releaseAudio();
-      const utterance = new SpeechSynthesisUtterance(sentence.text);
-      utterance.rate = rateRef.current;
-      // Speak the document's language, not just English: script/stopword
-      // detection per sentence, site language as the fallback.
+      const synth = window.speechSynthesis;
+      // Short chunks: long utterances are where Chrome silently stalls.
+      const chunks = chunkSpeechText(sentence.text);
       const language = detectSpeechLanguage(sentence.text, readStudentProfile().language);
-      utterance.lang = language;
-      const selectedVoice = pickBrowserVoice(window.speechSynthesis.getVoices(), language);
-      if (selectedVoice) utterance.voice = selectedVoice;
-      utteranceRef.current = utterance;
-      utterance.onend = () => {
+
+      const speakChunk = (chunkIndex: number, attempt: number) => {
         if (session !== speechSessionRef.current) return;
-        const nextIndex = index + 1;
-        if (nextIndex < sentences.length) {
-          setCurrentSentence(nextIndex);
-          void startSpeechRef.current(nextIndex, session);
-        } else {
-          setSpeechStatus("idle");
-          setSpeechMessage("");
+        const chunk = chunks[chunkIndex];
+        if (chunk === undefined) {
+          const nextIndex = index + 1;
+          if (nextIndex < sentences.length) {
+            setCurrentSentence(nextIndex);
+            void startSpeechRef.current(nextIndex, session);
+          } else {
+            setSpeechStatus("idle");
+            setSpeechMessage("");
+          }
+          return;
         }
+        // Chrome can be left in a paused state by an earlier cancel/pause;
+        // resume() before speak() is what unsticks it.
+        try { synth.resume(); } catch { /* older browser */ }
+        const utterance = new SpeechSynthesisUtterance(chunk);
+        utterance.rate = rateRef.current;
+        utterance.volume = 1;
+        utterance.pitch = 1;
+        // Any voice matching the document language, else the browser
+        // default. On retry, drop the chosen voice entirely and let the
+        // browser use its own default for the language.
+        const selectedVoice = attempt === 0
+          ? pickBrowserVoice(synth.getVoices(), language)
+          : synth.getVoices().find((voice) => voice.default);
+        if (selectedVoice) utterance.voice = selectedVoice;
+        // If only a default voice in another language exists, speak with
+        // that voice's language: mismatched lang+voice can fail silently.
+        utterance.lang = selectedVoice && selectedVoice.lang.toLowerCase().split("-")[0] !== language
+          ? selectedVoice.lang
+          : language;
+        // Keep a live reference: a garbage-collected utterance never speaks.
+        utteranceRef.current = utterance;
+        let started = false;
+        const clearWatchdog = () => {
+          if (speechWatchdogRef.current !== null) window.clearTimeout(speechWatchdogRef.current);
+          speechWatchdogRef.current = null;
+        };
+        const retryOnce = () => {
+          if (session !== speechSessionRef.current || utteranceRef.current !== utterance) return;
+          clearWatchdog();
+          if (attempt >= 1) {
+            setSpeechStatus("idle");
+            setSpeechMessage("Voice could not start. Try again.");
+            return;
+          }
+          // Detach first so cancel()'s interrupted error is ignored, then
+          // retry the same short chunk once with the default voice.
+          utteranceRef.current = null;
+          try { synth.cancel(); synth.resume(); } catch { /* ignore */ }
+          window.setTimeout(() => speakChunk(chunkIndex, attempt + 1), 80);
+        };
+        utterance.onstart = () => {
+          if (session !== speechSessionRef.current) return;
+          started = true;
+          clearWatchdog();
+          setSpeechStatus("playing");
+          setSpeechMessage(message);
+        };
+        utterance.onend = () => {
+          if (session !== speechSessionRef.current || utteranceRef.current !== utterance) return;
+          clearWatchdog();
+          speakChunk(chunkIndex + 1, 0);
+        };
+        utterance.onerror = () => {
+          if (session !== speechSessionRef.current || utteranceRef.current !== utterance) return;
+          if (!started) retryOnce();
+        };
+        try {
+          synth.speak(utterance);
+          // speak() into a paused engine queues forever; resume after too.
+          try { synth.resume(); } catch { /* ignore */ }
+        } catch {
+          retryOnce();
+          return;
+        }
+        setSpeechStatus("playing");
+        setSpeechMessage(message);
+        // Watchdog: Play pressed, status says playing, but no audio ever
+        // started (the live-test failure). Retry the chunk once.
+        clearWatchdog();
+        speechWatchdogRef.current = window.setTimeout(() => {
+          if (!started) retryOnce();
+        }, 1500);
       };
-      utterance.onerror = (event) => {
-        if (session !== speechSessionRef.current) return;
-        if (event.error === "interrupted" || event.error === "canceled") return;
-        setSpeechStatus("idle");
-        setSpeechMessage("Voice could not start. Try again.");
-      };
-      try {
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        setSpeechStatus("idle");
-        setSpeechMessage("Voice could not start. Try again.");
+
+      if (synth.getVoices().length === 0) {
+        // Voice list not loaded yet: wait for voiceschanged (short cap,
+        // still inside the click's user-activation window), then speak.
+        setSpeechStatus("playing");
+        setSpeechMessage("Starting voice…");
+        let done = false;
+        const go = () => {
+          if (done) return;
+          done = true;
+          synth.removeEventListener?.("voiceschanged", go);
+          speakChunk(0, 0);
+        };
+        synth.addEventListener?.("voiceschanged", go);
+        window.setTimeout(go, 700);
         return;
       }
-      setSpeechStatus("playing");
-      setSpeechMessage(message);
+      // Voices ready: speak synchronously inside the user's click.
+      speakChunk(0, 0);
     },
     [releaseAudio, sentences],
   );
@@ -613,6 +699,7 @@ export function ClearReadWorkspace() {
     if (speechStatus === "paused") {
       if (speechEngineRef.current === "browser") {
         window.speechSynthesis.resume();
+        window.setTimeout(() => { try { window.speechSynthesis.resume(); } catch { /* ignore */ } }, 60);
         setSpeechStatus("playing");
         return;
       }
@@ -628,14 +715,25 @@ export function ClearReadWorkspace() {
       return;
     }
     releaseAudio();
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     speechEngineRef.current = "browser";
     neuralFailedRef.current = false;
     const session = speechSessionRef.current + 1;
     speechSessionRef.current = session;
     const startIndex = Math.min(currentSentence, sentences.length - 1);
     setCurrentSentence(startIndex);
-    void startSpeechRef.current(startIndex, session);
+    const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+    if (synth && (synth.speaking || synth.pending || synth.paused)) {
+      // Leftover queue from an earlier attempt: clear it, resume, and give
+      // Chrome a beat before speaking. Cancel-then-speak in the same tick
+      // is a known way to get silence. Still inside user activation.
+      synth.cancel();
+      try { synth.resume(); } catch { /* ignore */ }
+      window.setTimeout(() => { void startSpeechRef.current(startIndex, session); }, 70);
+    } else {
+      // Clean engine: speak right now, synchronously in the click.
+      try { synth?.resume(); } catch { /* ignore */ }
+      void startSpeechRef.current(startIndex, session);
+    }
   };
 
   const handleRateChange = (nextRate: number) => {
@@ -647,10 +745,11 @@ export function ClearReadWorkspace() {
       return;
     }
     window.speechSynthesis.cancel();
+    try { window.speechSynthesis.resume(); } catch { /* ignore */ }
     const session = speechSessionRef.current + 1;
     speechSessionRef.current = session;
     setSpeechStatus("playing");
-    void startSpeechRef.current(currentSentence, session);
+    window.setTimeout(() => { void startSpeechRef.current(currentSentence, session); }, 70);
   };
 
   const handleVoiceModeChange = (nextMode: VoiceMode) => {
