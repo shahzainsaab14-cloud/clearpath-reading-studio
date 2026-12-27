@@ -51,7 +51,7 @@ import {
   StudentHelpSection,
   type StudentSection,
 } from "@/components/StudentHelpSections";
-import { LanguageSetting, PrivacyHeaderBadge, TranslatePrivacyBadge, freeTranslate, initialSiteLanguage } from "@/components/LanguageSetting";
+import { LanguageSetting, PrivacyHeaderBadge } from "@/components/LanguageSetting";
 import { STUDENT_PROFILE_EVENT, readStudentProfile, updateStudentProfile, type StudentProfile } from "@/components/studentProfile";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
@@ -188,52 +188,6 @@ export function ClearReadWorkspace() {
   const [currentSentence, setCurrentSentence] = useState(0);
   const [keyDetailsOpen, setKeyDetailsOpen] = useState(false);
   const [keySelection, setKeySelection] = useState<{ documentText: string; index: number } | null>(null);
-  const [siteLang, setSiteLang] = useState(initialSiteLanguage);
-  const [docTranslation, setDocTranslation] = useState("");
-  const [docTranslateStatus, setDocTranslateStatus] = useState("");
-  const [docTranslating, setDocTranslating] = useState(false);
-  const [planProfile, setPlanProfile] = useState<StudentProfile>(() => readStudentProfile());
-  useEffect(() => {
-    const onProfile = (event: Event) => {
-      const detail = (event as CustomEvent<StudentProfile>).detail;
-      if (detail) setPlanProfile(detail);
-    };
-    window.addEventListener(STUDENT_PROFILE_EVENT, onProfile);
-    return () => window.removeEventListener(STUDENT_PROFILE_EVENT, onProfile);
-  }, []);
-  useEffect(() => {
-    const onLang = (event: Event) => setSiteLang((event as CustomEvent<string>).detail || "en");
-    window.addEventListener("clearread-language", onLang);
-    return () => window.removeEventListener("clearread-language", onLang);
-  }, []);
-  useEffect(() => { setDocTranslation(""); setDocTranslateStatus(""); }, [documentData.text, siteLang]);
-  const translateDocument = async () => {
-    const target = siteLang === "en" ? "it" : siteLang;
-    const lower = ` ${documentData.text.toLowerCase()} `;
-    const italianHits = [" il ", " la ", " di ", " che ", " scuola ", " studenti ", " entro "].filter((w) => lower.includes(w)).length;
-    const englishHits = [" the ", " and ", " school ", " students ", " please "].filter((w) => lower.includes(w)).length;
-    const source = italianHits > englishHits && target !== "it" ? "it" : "en";
-    setDocTranslating(true);
-    setDocTranslateStatus("Translating…");
-    setDocTranslation("");
-    try {
-      const clean = documentData.text.replace(/\s+/g, " ").trim().slice(0, 2400);
-      const chunks = clean.match(/.{1,240}(\s|$)/g) ?? [clean];
-      const out: string[] = [];
-      for (const chunk of chunks) {
-        const translated = await freeTranslate(source, target, chunk.trim());
-        if (!translated) throw new Error("busy");
-        out.push(translated);
-      }
-      setDocTranslation(out.join(" "));
-      setDocTranslateStatus("Done. Check important dates and numbers with the school office.");
-    } catch {
-      setDocTranslateStatus("Translator is busy today. Try again later, or use the school words below.");
-    } finally {
-      setDocTranslating(false);
-    }
-  };
-
   const focusContainerRef = useRef<HTMLDivElement>(null);
   const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const speechSessionRef = useRef(0);
@@ -819,15 +773,6 @@ export function ClearReadWorkspace() {
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               <PrivacyHeaderBadge />
             </div>
-            <button
-              type="button"
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:px-4"
-              onClick={handlePrint}
-            >
-              <Printer size={14} />
-              <span className="hidden sm:inline">Print / Save PDF</span>
-              <span className="sr-only sm:hidden">Print / Save PDF</span>
-            </button>
           </div>
         </div>
       </header>
@@ -841,7 +786,7 @@ export function ClearReadWorkspace() {
             <p className="clearread-hero-text">
               ClearStudent makes school documents easy to read — for dyslexia, ADHD, tired eyes, or
               any student who finds reading hard. It also helps with education money, forms,
-              language, grades and local help — in 113 languages.
+              grades and local help.
             </p>
           </div>
           <div className="clearread-hero-actions">
@@ -931,13 +876,12 @@ export function ClearReadWorkspace() {
           <h2 className="text-2xl font-bold tracking-tight">Your student toolkit — 3 simple steps</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Pick what you need. Each part is simple: read documents, plan money, understand
-            forms, translate school words, check grades, or find free help near you.
+            forms, check grades, or find free help near you.
           </p>
           <div className="mt-8 space-y-8">
             {([
               ["1 · Understand School", [
                 ["read", "Read", "Open a PDF or paste text. Read it calmly, with big clear letters and read-aloud."],
-                ["language", "Language Help", "Translate school text into your language and learn important school words."],
               ]],
               ["2 · Paperwork & Local Aid", [
                 ["form", "Form Help", "Understand school forms step by step. See what each word means and what documents you need."],
@@ -1300,11 +1244,10 @@ export function ClearReadWorkspace() {
             <div className="flex flex-wrap items-center gap-3 px-1 pb-3 print:hidden">
               <button
                 type="button"
-                disabled={docTranslating}
-                onClick={translateDocument}
-                className="min-h-11 rounded-full border border-primary px-5 text-sm font-bold text-primary hover:bg-accent disabled:opacity-50"
+                onClick={handlePrint}
+                className="min-h-11 rounded-full border border-primary px-5 text-sm font-bold text-primary hover:bg-accent"
               >
-                {docTranslating ? "Translating…" : "Translate this document"}
+                <Printer size={14} className="mr-2 inline" />Print / Save PDF
               </button>
               <button
                 type="button"
@@ -1313,15 +1256,7 @@ export function ClearReadWorkspace() {
               >
                 Decode form terms
               </button>
-              {docTranslateStatus && <p className="text-sm font-semibold" role="status">{docTranslateStatus}</p>}
-              <TranslatePrivacyBadge />
             </div>
-            {docTranslation && (
-              <section className="mx-1 mb-4 rounded-xl border border-primary/30 bg-accent p-5 print:hidden" aria-live="polite">
-                <h2 className="text-lg font-bold">Translation</h2>
-                <p className="mt-3 whitespace-pre-wrap text-base leading-8" data-no-translate lang={siteLang === "en" ? "it" : siteLang}>{docTranslation}</p>
-              </section>
-            )}
 
             <article className="document-sheet" data-no-translate>
               <header className="sheet-meta">

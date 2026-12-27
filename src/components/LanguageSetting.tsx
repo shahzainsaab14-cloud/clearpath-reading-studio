@@ -181,12 +181,8 @@ const unorderedLanguageOptions: LanguageOption[] = LANGUAGES.map(([code, native]
 });
 // Picker order: main languages first (English, Italian, Urdu, Spanish, French,
 // German, Portuguese, Arabic, Hindi, Punjabi), then the rest A-Z by English name.
-export const LANGUAGE_OPTIONS: LanguageOption[] = [
-  ...MAIN_LANGUAGE_CODES.map((code) => unorderedLanguageOptions.find((o) => o.code === code)!).filter(Boolean),
-  ...unorderedLanguageOptions
-    .filter((o) => !(MAIN_LANGUAGE_CODES as readonly string[]).includes(o.code))
-    .sort((a, b) => a.english.localeCompare(b.english, "en")),
-];
+export const LANGUAGE_OPTIONS: LanguageOption[] =
+  MAIN_LANGUAGE_CODES.map((code) => unorderedLanguageOptions.find((o) => o.code === code)!).filter(Boolean);
 const normalizeSearch = (value: string) =>
   value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export function searchLanguages(query: string): LanguageOption[] {
@@ -211,7 +207,7 @@ const RTL = new Set(["ur", "ar", "fa", "he", "ps", "sd", "dv", "ug", "yi"]);
 export function initialSiteLanguage(): string {
   try {
     const saved = localStorage.getItem("clearread-language");
-    if (saved) return saved;
+    if (saved && (MAIN_LANGUAGE_CODES as readonly string[]).includes(saved)) return saved;
   } catch { /* ignore */ }
   return "en";
 }
@@ -300,6 +296,7 @@ const TEARDOWN_EXTRA: Record<string, Record<string,string>> = {"es": {"Translate
 const GUIDED_EXTRA: Record<string, Record<string,string>> = {"es": {"Your student plan": "Tu plan de estudiante", "Next step:": "Siguiente paso:", "Need help covering": "¿Necesitas ayuda para cubrir", "? Check free textbooks & local grants in Local Help →": "? Mira libros gratis y ayudas locales en Ayuda local →", "Average now": "Media ahora", "· target": "· objetivo", "— Grade Plan →": "— Plan de notas →", "Decode form terms": "Descifrar términos del formulario", "Decode form terms →": "Descifrar términos del formulario →", "Start with a student like you": "Empieza con un estudiante como tú", "Commuter Student": "Estudiante que viaja cada día", "Out-of-Town Dorm Student": "Estudiante en residencia", "Working Part-Time": "Trabaja a tiempo parcial", "Steady student": "Estudiante constante", "Catching up": "Recuperando", "Top target": "Objetivo alto", "Student presets": "Ejemplos de estudiantes", "Grade presets": "Ejemplos de notas"}, "it": {"Your student plan": "Il tuo piano da studente", "Next step:": "Prossimo passo:", "Need help covering": "Ti serve aiuto per coprire", "? Check free textbooks & local grants in Local Help →": "? Guarda libri gratuiti e aiuti locali in Aiuto locale →", "Average now": "Media ora", "· target": "· obiettivo", "— Grade Plan →": "— Piano voti →", "Decode form terms": "Decodifica termini del modulo", "Decode form terms →": "Decodifica termini del modulo →", "Start with a student like you": "Inizia con uno studente come te", "Commuter Student": "Studente pendolare", "Out-of-Town Dorm Student": "Studente fuori sede", "Working Part-Time": "Lavora part-time", "Steady student": "Studente costante", "Catching up": "In recupero", "Top target": "Obiettivo alto", "Student presets": "Esempi studenti", "Grade presets": "Esempi voti"}, "ur": {"Your student plan": "آپ کا طالب علم منصوبہ", "Next step:": "اگلا قدم:", "Need help covering": "کیا آپ کو پورا کرنے میں مدد چاہیے", "? Check free textbooks & local grants in Local Help →": "؟ مقامی مدد میں مفت کتابیں اور مقامی گرانٹس دیکھیں ←", "Average now": "اب اوسط", "· target": "· ہدف", "— Grade Plan →": "— گریڈ منصوبہ ←", "Decode form terms": "فارم کے الفاظ سمجھیں", "Decode form terms →": "فارم کے الفاظ سمجھیں ←", "Start with a student like you": "اپنے جیسے طالب علم سے شروع کریں", "Commuter Student": "روز آنے جانے والا طالب علم", "Out-of-Town Dorm Student": "ہاسٹل طالب علم", "Working Part-Time": "جز وقتی کام", "Steady student": "مستقل طالب علم", "Catching up": "پیچھے سے آگے بڑھنا", "Top target": "اعلیٰ ہدف", "Student presets": "طالب علم مثالیں", "Grade presets": "گریڈ مثالیں"}};
 const PREFETCH = ["Student help","Your numbers","Simple result","Total cost","Grants + family","Money still needed","Loan monthly payment","Free help checklist","Before any loan","Real GradBuddy plan (US colleges)","Get GradBuddy Plan","Estimated cost each year","Estimated grants each year","Total borrowed","Suggested monthly payment","Open my full GradBuddy plan","Form type","What the words mean","School text","Translate from","Translate to","Translation","School words found","School-word glossary","Your grades","Your plan","Target average","Search near you","What do you need?","Free school books","Free study place / library","School meals help","Transport discount","City or school area","Search real local help","Places to ask","Copy","Copied"];
 
+const CUT_EXTRA: Record<string, Record<string,string>> = {"es": {"ClearStudent makes school documents easy to read — for dyslexia, ADHD, tired eyes, or any student who finds reading hard. It also helps with education money, forms, grades and local help.": "ClearStudent hace los documentos escolares fáciles de leer, para dislexia, TDAH, ojos cansados o cualquier estudiante al que le cueste leer. También ayuda con dinero para estudiar, formularios, notas y ayuda local.", "Pick what you need. Each part is simple: read documents, plan money, understand forms, check grades, or find free help near you.": "Elige lo que necesitas. Cada parte es simple: leer documentos, planificar dinero, entender formularios, ver notas o buscar ayuda gratis cerca de ti.", "Terms from your document": "Términos de tu documento", "Check dates and numbers with the school office.": "Comprueba fechas y números con la secretaría de la escuela.", "Scholarship / city hall help": "Beca / ayuda del ayuntamiento", "City hall social services / education office": "Servicios sociales / oficina de educación del ayuntamiento", "School office": "Secretaría de la escuela", "Find real help near your school without fake listings. ClearStudent makes a safe search and gives you questions to ask the school office, library or city hall.": "Encuentra ayuda real cerca de tu escuela sin listas falsas. ClearStudent hace una búsqueda segura y te da preguntas para la secretaría, la biblioteca o el ayuntamiento.", "Check the official school, library or city hall page before you go. Do not pay a random": "Comprueba la página oficial de la escuela, biblioteca o ayuntamiento antes de ir. No pagues a una web cualquiera por ayuda «gratis»."}, "it": {"ClearStudent makes school documents easy to read — for dyslexia, ADHD, tired eyes, or any student who finds reading hard. It also helps with education money, forms, grades and local help.": "ClearStudent rende i documenti scolastici facili da leggere, per dislessia, ADHD, occhi stanchi o chiunque trovi difficile leggere. Aiuta anche con soldi per studiare, moduli, voti e aiuto locale.", "Pick what you need. Each part is simple: read documents, plan money, understand forms, check grades, or find free help near you.": "Scegli cosa ti serve. Ogni parte è semplice: leggi documenti, pianifica i soldi, capisci i moduli, controlla i voti o trova aiuto gratuito vicino a te.", "Terms from your document": "Termini dal tuo documento", "Check dates and numbers with the school office.": "Controlla date e numeri con la segreteria.", "Scholarship / city hall help": "Borsa di studio / aiuto del Comune", "City hall social services / education office": "Servizi sociali / ufficio istruzione del Comune", "School office": "Segreteria della scuola", "Find real help near your school without fake listings. ClearStudent makes a safe search and gives you questions to ask the school office, library or city hall.": "Trova aiuto vero vicino alla scuola senza elenchi falsi. ClearStudent fa una ricerca sicura e ti dà domande da fare a segreteria, biblioteca o Comune.", "Check the official school, library or city hall page before you go. Do not pay a random": "Controlla la pagina ufficiale di scuola, biblioteca o Comune prima di andare. Non pagare un sito a caso per aiuto «gratuito»."}, "ur": {"Terms from your document": "آپ کی دستاویز کی اصطلاحات", "Check dates and numbers with the school office.": "تاریخیں اور نمبر اسکول دفتر سے چیک کریں۔", "Scholarship / city hall help": "اسکالرشپ / سٹی ہال مدد", "City hall social services / education office": "سٹی ہال سماجی خدمات / تعلیم دفتر", "School office": "اسکول دفتر"}, "fr": {"Terms from your document": "Termes de ton document", "Scholarship / city hall help": "Bourse / aide de la mairie", "City hall social services / education office": "Services sociaux / bureau éducation de la mairie", "School office": "Secrétariat de l'école"}, "de": {"Terms from your document": "Begriffe aus deinem Dokument", "Scholarship / city hall help": "Stipendium / Hilfe vom Rathaus", "City hall social services / education office": "Sozialamt / Bildungsamt der Stadt", "School office": "Schulbüro"}, "pt": {"Terms from your document": "Termos do teu documento", "Scholarship / city hall help": "Bolsa / ajuda da câmara municipal", "City hall social services / education office": "Serviços sociais / educação da câmara", "School office": "Secretaria da escola"}, "ar": {"Terms from your document": "مصطلحات من مستندك", "Scholarship / city hall help": "منحة / مساعدة البلدية", "City hall social services / education office": "الخدمات الاجتماعية / مكتب التعليم في البلدية", "School office": "مكتب المدرسة"}, "hi": {"Terms from your document": "आपके दस्तावेज़ के शब्द", "Scholarship / city hall help": "छात्रवृत्ति / नगरपालिका मदद", "City hall social services / education office": "नगरपालिका सामाजिक सेवा / शिक्षा कार्यालय", "School office": "स्कूल कार्यालय"}, "pa": {"Terms from your document": "ਤੁਹਾਡੇ ਦਸਤਾਵੇਜ਼ ਦੇ ਸ਼ਬਦ", "Scholarship / city hall help": "ਸਕਾਲਰਸ਼ਿਪ / ਸਿਟੀ ਹਾਲ ਮਦਦ", "City hall social services / education office": "ਸਿਟੀ ਹਾਲ ਸਮਾਜਿਕ ਸੇਵਾ / ਸਿੱਖਿਆ ਦਫ਼ਤਰ", "School office": "ਸਕੂਲ ਦਫ਼ਤਰ"}};
 const DYNAMIC_EXTRA: Record<string, Record<string,string>> = {"es": {"Pasted document": "Documento pegado", "Country": "País", "Italy": "Italia", "Pakistan": "Pakistán", "Spain": "España", "In Pakistan, a child may have a B-Form and a parent/guardian has a CNIC. Give copies only if the school officially asks.": "En Pakistán, un niño puede tener un B-Form y un padre/tutor tiene un CNIC. Da copias solo si la escuela lo pide oficialmente.", "Child B-Form and parent/guardian CNIC, only if asked": "B-Form del niño y CNIC del padre/tutor, solo si lo piden", "Translator is busy today. Try again later, or use the school words below.": "El traductor está ocupado hoy. Inténtalo más tarde o usa las palabras escolares de abajo.", "Free translator could not answer or reached its daily limit. Use the school-word list below, or open the text in another translator.": "El traductor gratuito está ocupado hoy. Inténtalo más tarde o usa las palabras escolares de abajo.", "Translating… English for now": "Traduciendo… inglés por ahora"}, "it": {"Pasted document": "Documento incollato", "Country": "Paese", "Italy": "Italia", "Pakistan": "Pakistan", "Spain": "Spagna", "In Pakistan, a child may have a B-Form and a parent/guardian has a CNIC. Give copies only if the school officially asks.": "In Pakistan, un bambino può avere un B-Form e un genitore/tutore ha un CNIC. Dai copie solo se la scuola lo chiede ufficialmente.", "Child B-Form and parent/guardian CNIC, only if asked": "B-Form del bambino e CNIC del genitore/tutore, solo se richiesto", "Translator is busy today. Try again later, or use the school words below.": "Il traduttore è occupato oggi. Riprova più tardi o usa le parole scolastiche sotto.", "Free translator could not answer or reached its daily limit. Use the school-word list below, or open the text in another translator.": "Il traduttore gratuito è occupato oggi. Riprova più tardi o usa le parole scolastiche sotto.", "Translating… English for now": "Traduzione… inglese per ora"}, "ur": {"Pasted document": "چسپاں دستاویز", "Country": "ملک", "Italy": "اٹلی", "Pakistan": "پاکستان", "Spain": "اسپین", "In Pakistan, a child may have a B-Form and a parent/guardian has a CNIC. Give copies only if the school officially asks.": "پاکستان میں بچے کے پاس B-Form ہو سکتا ہے اور والد/سرپرست کے پاس CNIC ہوتا ہے۔ نقول صرف اس وقت دیں جب اسکول سرکاری طور پر مانگے۔", "Child B-Form and parent/guardian CNIC, only if asked": "بچے کا B-Form اور والد/سرپرست کا CNIC، صرف اگر مانگا جائے", "Translator is busy today. Try again later, or use the school words below.": "مترجم آج مصروف ہے۔ بعد میں دوبارہ کوشش کریں، یا نیچے اسکول کے الفاظ استعمال کریں۔", "Free translator could not answer or reached its daily limit. Use the school-word list below, or open the text in another translator.": "مفت مترجم آج مصروف ہے۔ بعد میں دوبارہ کوشش کریں، یا نیچے اسکول کے الفاظ استعمال کریں۔", "Translating… English for now": "ترجمہ ہو رہا ہے… فی الحال انگریزی"}};
 function dynamicTranslation(lang: string, clean: string) {
   if (DYNAMIC_EXTRA[lang]?.[clean]) return DYNAMIC_EXTRA[lang][clean];
@@ -350,6 +347,7 @@ function dynamicTranslation(lang: string, clean: string) {
 function coreTranslation(lang: string, text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
   const dyn = dynamicTranslation(lang, clean); if (dyn) return dyn;
+  if (CUT_EXTRA[lang]?.[clean]) return CUT_EXTRA[lang][clean];
   if (GUIDED_EXTRA[lang]?.[clean]) return GUIDED_EXTRA[lang][clean];
   if (TEARDOWN_EXTRA[lang]?.[clean]) return TEARDOWN_EXTRA[lang][clean];
   if (POLISH_EXTRA[lang]?.[clean]) return POLISH_EXTRA[lang][clean];
@@ -360,232 +358,8 @@ function coreTranslation(lang: string, text: string) {
   return i >= 0 ? CORE[lang]?.[i] : undefined;
 }
 
-// Free no-key translation providers, rotated on failure/quota. Core
-// dictionary + localStorage cache run first, so providers are only hit
-// once per language. No paid/key APIs. Direct Google endpoint not used.
-const MOZHI = ["mozhi.pussthecat.org","mozhi.catsarch.com","mozhi.aryak.me","mozhi.ducks.party","mozhi.adminforge.de"];
-const LINGVA = ["lingva.ml","translate.igna.wtf","translate.plausibility.cloud","lingva.lunar.icu","translate.projectsegfau.lt","translate.dr460nf1r3.org","lingva.garudalinux.org","translate.jae.fi"];
-const LIBRE = ["translate.argosopentech.com","translate.terraprint.co","lt.vern.cc","translate.foxhaven.cyou","trans.zillyhuhn.com","libretranslate.pussthecat.org","translate.fedilab.app","translate.api.skitzen.com"];
-const deadProviders = new Set<string>();
-async function fetchTimeout(url: string, init?: RequestInit) {
-  const c = new AbortController(); const t = setTimeout(() => c.abort(), 7000);
-  try { return await fetch(url, { ...init, signal: c.signal }); } finally { clearTimeout(t); }
-}
-async function providerTranslate(lang: string, q: string, source = "en"): Promise<string | null> {
-  const tries: Array<[string, () => Promise<string | null>]> = [];
-  for (const h of MOZHI) tries.push([`mozhi:${h}`, async () => {
-    const r = await fetchTimeout(`https://${h}/api/translate?engine=google&from=${encodeURIComponent(source)}&to=${encodeURIComponent(lang)}&text=${encodeURIComponent(q)}`);
-    if (!r.ok) return null; const d = await r.json(); return d?.["translated-text"] || null;
-  }]);
-  for (const h of LINGVA) tries.push([`lingva:${h}`, async () => {
-    const r = await fetchTimeout(`https://${h}/api/v1/${encodeURIComponent(source)}/${encodeURIComponent(lang)}/${encodeURIComponent(q)}`);
-    if (!r.ok) return null; const d = await r.json(); return d?.translation || null;
-  }]);
-  for (const h of LIBRE) tries.push([`libre:${h}`, async () => {
-    const r = await fetchTimeout(`https://${h}/translate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q, source, target: lang, format: "text" }) });
-    if (!r.ok) return null; const d = await r.json(); return d?.translatedText || null;
-  }]);
-  tries.push(["apertium", async () => {
-    const r = await fetchTimeout(`https://apertium.org/apy/translate?langpair=${encodeURIComponent(source)}|${encodeURIComponent(lang)}&q=${encodeURIComponent(q)}`);
-    if (!r.ok) return null; const d = await r.json(); return d?.responseData?.translatedText || null;
-  }]);
-  const alive = tries.filter(([name]) => !deadProviders.has(name));
-  for (let i = 0; i < alive.length; i += 4) {
-    const group = alive.slice(i, i + 4);
-    const results = await Promise.all(group.map(async ([name, fn]) => {
-      try { const out = await fn(); if (!out) deadProviders.add(name); return out; }
-      catch { deadProviders.add(name); return null; }
-    }));
-    const hit = results.find(Boolean);
-    if (hit) return hit;
-  }
-  return null;
-}
-/** Translation for Language Help + Read Translate.
- * Primary: Chrome Built-in Translator API (self.Translator) — fully local,
- * first use downloads a language pack (progress event for the badge).
- * Fallback only when unsupported (Safari/Firefox/pair unavailable):
- * cached MyMemory in <=500-char chunks, then Mozhi (free, CORS) hosts,
- * then the local phrasebook/core/cache already checked above. No paid/key
- * APIs, no personal email in MyMemory's de parameter. */
-const PHRASEBOOK: Record<string, string> = {
-  "it|en|La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.": "The school is closed on Monday. Bring the signed form by Friday.",
-  "en|it|The school is closed on Monday. Bring the signed form by Friday.": "La scuola è chiusa lunedì. Porta il modulo firmato entro venerdì.",
-  "en|it|The school office is open on Monday.": "Lunedì la segreteria della scuola è aperta.",
-  "it|en|La segreteria della scuola è aperta lunedì.": "The school office is open on Monday.",
-};
-type BuiltInTranslator = { translate: (text: string) => Promise<string>; ready?: Promise<void> };
-const localTranslators = new Map<string, Promise<BuiltInTranslator | null>>();
-function emitTranslateMode(mode: "local" | "fallback" | "downloading", progress?: number, provider?: string) {
-  try { window.dispatchEvent(new CustomEvent("clearread-translate-mode", { detail: { mode, progress, provider } })); } catch { /* ignore */ }
-}
-async function localTranslator(source: string, target: string): Promise<BuiltInTranslator | null> {
-  const key = `${source}|${target}`;
-  if (!localTranslators.has(key)) {
-    localTranslators.set(key, (async () => {
-      const api = (globalThis as unknown as { Translator?: {
-        availability: (o: object) => Promise<string>;
-        create: (o: object) => Promise<BuiltInTranslator>;
-      } }).Translator;
-      if (!api) return null;
-      try {
-        const availability = await api.availability({ sourceLanguage: source, targetLanguage: target });
-        if (availability === "unavailable") return null;
-        if (availability !== "available") emitTranslateMode("downloading", 0);
-        const translator = await api.create({
-          sourceLanguage: source,
-          targetLanguage: target,
-          monitor(m: EventTarget) {
-            m.addEventListener("downloadprogress", (e: Event) => {
-              const loaded = (e as ProgressEvent).loaded;
-              emitTranslateMode("downloading", Math.round(loaded * 100));
-            });
-          },
-        });
-        if (translator.ready) await translator.ready;
-        return translator;
-      } catch { return null; }
-    })());
-  }
-  return localTranslators.get(key)!;
-}
-export function TranslatePrivacyBadge() {
-  const [state, setState] = useState<{ mode: string; progress?: number; provider?: string }>(() => ({
-    mode: "Translator" in globalThis ? "local-ready" : "fallback-ready",
-  }));
-  useEffect(() => {
-    const onMode = (event: Event) => setState((event as CustomEvent<{ mode: string; progress?: number; provider?: string }>).detail);
-    window.addEventListener("clearread-translate-mode", onMode);
-    return () => window.removeEventListener("clearread-translate-mode", onMode);
-  }, []);
-  const label =
-    state.mode === "downloading" ? `Downloading language pack… ${state.progress ?? 0}% (first time only)`
-    : state.mode === "local" ? "🔒 Translated on this device · nothing sent online"
-    : state.mode === "fallback" ? `Online fallback translator${state.provider ? ` (${state.provider})` : ""} · text sent online`
-    : state.mode === "local-ready" ? "🔒 Local translator ready · text stays on this device"
-    : "Online fallback translator · text sent online only when you translate";
-  return (
-    <p className="mt-3 inline-flex rounded-full border border-border bg-secondary px-3 py-1 text-xs font-bold" role="status">
-      {label}
-    </p>
-  );
-}
 export function PrivacyHeaderBadge() {
-  const [fallback, setFallback] = useState(false);
-  useEffect(() => {
-    const onMode = (event: Event) => {
-      const mode = (event as CustomEvent<{ mode: string }>).detail.mode;
-      if (mode === "fallback") setFallback(true);
-      if (mode === "local") setFallback(false);
-    };
-    window.addEventListener("clearread-translate-mode", onMode);
-    return () => window.removeEventListener("clearread-translate-mode", onMode);
-  }, []);
-  return <>{fallback ? "Local first · online translator used" : "Local only · Nothing uploaded"}</>;
-}
-export async function freeTranslate(source: string, target: string, q: string): Promise<string | null> {
-  const clean = q.replace(/\s+/g, " ").trim();
-  if (!clean) return null;
-  if (source === target) return clean;
-  if (clean.length > 480) {
-    const parts = clean.match(/[^.!?]+[.!?]?\s*/g) ?? [clean];
-    const chunks: string[] = []; let cur = "";
-    for (const part of parts) {
-      if (cur && (cur + part).length > 480) { chunks.push(cur.trim()); cur = part; } else cur += part;
-      while (cur.length > 480) { chunks.push(cur.slice(0, 480).trim()); cur = cur.slice(480); }
-    }
-    if (cur.trim()) chunks.push(cur.trim());
-    const out: string[] = []; let any = false;
-    for (const chunk of chunks) {
-      const hit = await freeTranslate(source, target, chunk);
-      if (hit) any = true;
-      out.push(hit || chunk);
-    }
-    return any ? out.join(" ") : null;
-  }
-  const phrase = PHRASEBOOK[`${source}|${target}|${clean}`];
-  if (phrase) { emitTranslateMode("local"); return phrase; }
-  if (source === "en") { const core = coreTranslation(target, clean); if (core) { emitTranslateMode("local"); return core; } }
-  const cacheKey = `free|${source}|${target}|${clean}`;
-  let cache: Record<string, string> = {};
-  try { cache = JSON.parse(localStorage.getItem("clearread-free-translations-v1") || "{}"); } catch { cache = {}; }
-  if (cache[cacheKey] && !isBadTranslation(target, cache[cacheKey])) { emitTranslateMode("local"); return cache[cacheKey]; }
-  const save = (out: string) => {
-    try { cache[cacheKey] = out; localStorage.setItem("clearread-free-translations-v1", JSON.stringify(cache)); } catch { /* ignore */ }
-    return out;
-  };
-  // 1) Chrome Built-in Translator: local, private, no quota.
-  const local = await localTranslator(source, target);
-  if (local) {
-    try {
-      const out = await local.translate(clean);
-      if (out && out.trim() && !isBadTranslation(target, out)) { emitTranslateMode("local"); return save(out.trim()); }
-    } catch { /* fall through to online fallback */ }
-  }
-  // 2) Fallback only: cached MyMemory, <=500-char chunk (already chunked).
-  emitTranslateMode("fallback", undefined, "MyMemory");
-  try {
-    const r = await fetchTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 500))}&langpair=${encodeURIComponent(source)}|${encodeURIComponent(target)}`);
-    if (r.ok) {
-      const d = await r.json();
-      const out = d?.responseData?.translatedText;
-      if (typeof out === "string" && out.trim() && Number(d?.responseStatus) < 400 && !/YOU USED ALL|MYMEMORY WARNING|INVALID/i.test(out) && !isBadTranslation(target, out)) return save(out.trim());
-    }
-  } catch { /* MyMemory busy/quota: try Mozhi next */ }
-  // 3) Mozhi free hosts (CORS, no key): race them, first good answer wins.
-  emitTranslateMode("fallback", undefined, "Mozhi");
-  const mozhi = await new Promise<string | null>((resolve) => {
-    let left = MOZHI.length; let done = false;
-    const finish = (v: string | null) => { if (!done) { done = true; resolve(v); } };
-    setTimeout(() => finish(null), 8000);
-    for (const h of MOZHI) {
-      fetchTimeout(`https://${h}/api/translate?engine=google&from=${encodeURIComponent(source)}&to=${encodeURIComponent(target)}&text=${encodeURIComponent(clean)}`)
-        .then(async (r) => {
-          if (!r.ok) throw new Error("mozhi");
-          const d = await r.json();
-          const out = d?.["translated-text"];
-          if (typeof out === "string" && out.trim() && !isBadTranslation(target, out)) finish(out.trim());
-          else throw new Error("mozhi");
-        })
-        .catch(() => { if (--left === 0) finish(null); });
-    }
-  });
-  if (mozhi) return save(mozhi);
-  return null;
-}
-async function translateBatch(lang: string, texts: string[], cache: Record<string,string>) {
-  const missing = texts.filter((t) => !coreTranslation(lang,t) && !cache[`${lang}|${t}`]);
-  const chunks: string[][] = []; let cur: string[] = []; let len = 0;
-  for (const t of missing) { if (len + t.length > 900 && cur.length) { chunks.push(cur); cur=[]; len=0; } cur.push(t); len += t.length + 6; }
-  if (cur.length) chunks.push(cur);
-  for (const chunk of chunks) {
-    let done = false;
-    const out = await providerTranslate(lang, chunk.join("\n@@@\n"));
-    if (out) {
-      const parts = out.split(/\s*@@@\s*/);
-      if (parts.length === chunk.length) { chunk.forEach((t,i)=>{ cache[`${lang}|${t}`] = parts[i].trim(); }); done = true; }
-    }
-    if (!done) { for (const t of chunk) await translateText(lang, t, cache); }
-  }
-}
-async function translateText(lang: string, text: string, cache: Record<string, string>) {
-  const core = coreTranslation(lang, text);
-  if (core) return core;
-  text = text.replace(/\s+/g, " ").trim();
-  const key = `${lang}|${text}`;
-  if (cache[key]) return cache[key];
-  try {
-    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=en|${encodeURIComponent(lang)}`);
-    const d = await r.json();
-    const out = d?.responseData?.translatedText;
-    if (typeof out === "string" && out.trim() && !isBadTranslation(lang, out)) {
-      cache[key] = out.trim();
-      return cache[key];
-    }
-  } catch { /* try providers below */ }
-  const viaProviders = await providerTranslate(lang, text);
-  if (viaProviders && !isBadTranslation(lang, viaProviders)) { cache[key] = viaProviders.trim(); return cache[key]; }
-  return text;
+  return <>Local only · Nothing uploaded</>;
 }
 const translatable = (s: string) => /[A-Za-z]{2,}/.test(s) && s.trim() !== "ClearStudent" && s.length < 500;
 
@@ -728,9 +502,7 @@ export function LanguageSetting() {
       const results = new Map<string, string>();
       // Apply core/cached translations synchronously so opening a section
       // never flashes English first. No spinner: it caused visible flicker.
-      const FULL_CORE = lang === "es" || lang === "it" || lang === "ur";
-      const missingNow = !FULL_CORE && unique.some((t) => !coreTranslation(lang, t) && !cache[`${lang}|${t}`]);
-      setBusy(missingNow); if (FULL_CORE) setIncomplete(false);
+      setBusy(false); setIncomplete(false);
       applying = true;
       jobs.forEach((j) => {
         const t = j.source.trim();
@@ -738,17 +510,6 @@ export function LanguageSetting() {
         if (j.get() === j.captured) j.set(hit || t);
       });
       applying = false;
-      await translateBatch(lang, unique, cache);
-      unique.forEach((t) => results.set(t, coreTranslation(lang,t) || cache[`${lang}|${t}`] || t));
-      if (run !== runRef.current) { setBusy(false); return; }
-      try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* cache full: ignore */ }
-      applying = true;
-      jobs.forEach((j) => { const cur = j.get(); if (cur === j.captured || cur.trim() === j.source.trim()) j.set(results.get(j.source.trim()) || j.source.trim()); });
-      applying = false;
-      // Honest note: if a non-core language still has English text after
-      // free providers failed/quota, keep "English for now" visible
-      // instead of silently removing the Translating notice.
-      setIncomplete(lang !== "es" && lang !== "it" && lang !== "ur" && unique.some((x) => !coreTranslation(lang, x) && !cache[`${lang}|${x}`]));
       setBusy(false);
     };
     // One translation run at a time; extra DOM changes queue a single rerun
@@ -764,12 +525,6 @@ export function LanguageSetting() {
     };
 
     void apply();
-    const warm = window.setTimeout(() => {
-      if (lang === "en") return;
-      const cache = loadCache();
-      const missing = PREFETCH.filter((t) => !coreTranslation(lang, t) && !cache[`${lang}|${t}`]);
-      void translateBatch(lang, missing, cache).then(() => { try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* ignore */ } });
-    }, 0);
     const observer = new MutationObserver((records) => {
       if (applying) return;
       // Ignore mutations inside the language picker itself (the spinner
@@ -788,7 +543,7 @@ export function LanguageSetting() {
       timer = window.setTimeout(() => void apply(), 0);
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    return () => { observer.disconnect(); window.clearTimeout(timer); window.clearTimeout(warm); };
+    return () => { observer.disconnect(); window.clearTimeout(timer); };
   }, [lang]);
 
   return (
