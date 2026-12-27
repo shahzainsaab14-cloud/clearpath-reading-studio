@@ -27,3 +27,22 @@ describe("browser speech fallback", () => {
     ).toBe(english);
   });
 });
+
+import { detectSpeechLanguage } from "@/lib/speech";
+
+describe("multilingual fast voice", () => {
+  it("picks a voice in the document language over a fancier English one", () => {
+    const italian = voice("Alice", "it-IT");
+    expect(
+      pickBrowserVoice([voice("Microsoft Ava Online (Natural)"), italian], "it"),
+    ).toBe(italian);
+  });
+
+  it("detects Italian, Urdu script, and Hindi script; falls back to site language", () => {
+    expect(detectSpeechLanguage("Il documento deve essere firmato e consegnato in segreteria.", "en")).toBe("it");
+    expect(detectSpeechLanguage("یہ دستاویز اسکول کے لیے ہے", "ur")).toBe("ur");
+    expect(detectSpeechLanguage("यह दस्तावेज़ स्कूल के लिए है", "en")).toBe("hi");
+    expect(detectSpeechLanguage("Photosynthesis converts sunlight.", "en")).toBe("en");
+    expect(detectSpeechLanguage("Bonjour merci beaucoup.", "fr")).toBe("fr");
+  });
+});

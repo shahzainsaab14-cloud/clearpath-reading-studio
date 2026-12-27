@@ -45,6 +45,8 @@ export const CURRENCY_SYMBOL: Record<CurrencyCode, string> = {
   GBP: "£",
 };
 
+const MAIN_LANGS=new Set(["en","it","ur","es","fr","de","pt","ar","hi","pa","uk","zh-CN"]);
+const validLang=(v:unknown)=>typeof v==="string"&&MAIN_LANGS.has(v)?v:"en";
 const DEFAULT_PROFILE: StudentProfile = {
   language: "en",
   country: "IT",
@@ -57,11 +59,11 @@ export function readStudentProfile(): StudentProfile {
     const raw = localStorage.getItem(STUDENT_PROFILE_KEY);
     const savedLanguage = localStorage.getItem("clearread-language");
     if (!raw) {
-      return { ...DEFAULT_PROFILE, language: savedLanguage || "en" };
+      return { ...DEFAULT_PROFILE, language: validLang(savedLanguage) };
     }
     const parsed = JSON.parse(raw) as Partial<StudentProfile>;
     return {
-      language: typeof parsed.language === "string" && parsed.language ? parsed.language : savedLanguage || "en",
+      language: validLang(parsed.language) !== "en" ? validLang(parsed.language) : validLang(savedLanguage),
       country: typeof parsed.country === "string" && parsed.country ? parsed.country : "IT",
       currency: parsed.currency === "USD" || parsed.currency === "GBP" ? parsed.currency : "EUR",
       gradeScale: parsed.gradeScale === 100 || parsed.gradeScale === 4 ? parsed.gradeScale : 10,

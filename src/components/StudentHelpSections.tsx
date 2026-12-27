@@ -1251,7 +1251,7 @@ function LocalHelp() {
   const [city, setCity] = useState("");
   const [need, setNeed] = useState(() => readStudentProfile().localNeed || "free school books");
   useEffect(() => { if (profile.localNeed) setNeed(profile.localNeed); }, [profile.localNeed]);
-  const placeFallback: Record<string, string> = { it: "la tua città", es: "tu ciudad", ur: "آپ کا شہر" };
+  const placeFallback: Record<string, string> = { it: "la tua città", es: "tu ciudad", ur: "آپ کا شہر", uk: "твоє місто", "zh-CN": "你的城市" };
   const place = city.trim() || placeFallback[siteLang] || "your city";
   const q = (extra: string) => `https://www.google.com/search?q=${encodeURIComponent(`${need} ${place} ${extra}`)}`;
   const officialLinks: Array<[string, string]> = [
@@ -1264,18 +1264,24 @@ function LocalHelp() {
     it: { "free school books": "libri scolastici gratuiti", "free study place library": "un posto gratuito per studiare / biblioteca", "school meals help": "aiuto per la mensa scolastica", "student transport discount": "sconto sul trasporto per studenti", "scholarship student help": "borsa di studio / aiuto per studenti" },
     es: { "free school books": "libros escolares gratis", "free study place library": "un lugar gratis para estudiar / biblioteca", "school meals help": "ayuda con el comedor escolar", "student transport discount": "descuento de transporte para estudiantes", "scholarship student help": "beca / ayuda para estudiantes" },
     ur: { "free school books": "مفت اسکول کتابیں", "free study place library": "مطالعے کے لیے مفت جگہ / لائبریری", "school meals help": "اسکول کھانے میں مدد", "student transport discount": "طلبہ کے لیے ٹرانسپورٹ رعایت", "scholarship student help": "اسکالرشپ / طلبہ کی مدد" },
+    uk: { "free school books": "безкоштовні шкільні книги", "free study place library": "безкоштовне місце для навчання / бібліотека", "school meals help": "допомога зі шкільним харчуванням", "student transport discount": "знижка на транспорт для учнів", "scholarship student help": "стипендія / допомога учням" },
+    "zh-CN": { "free school books": "免费学校书籍", "free study place library": "免费学习地点 / 图书馆", "school meals help": "学校餐食帮助", "student transport discount": "学生交通折扣", "scholarship student help": "奖学金 / 学生帮助" },
   };
   const needText = needLabels[siteLang]?.[need] || need;
   const emailTemplates: Record<string, string> = {
     it: `Buongiorno,\n\nSono uno studente a ${place}. Ho bisogno di aiuto per: ${needText}.\nPotete dirmi se c'è un aiuto gratuito per studenti, quali documenti servono e qual è la scadenza?\n\nGrazie mille.\n[Il tuo nome] [La tua scuola]`,
     es: `Hola,\n\nSoy un estudiante en ${place}. Necesito ayuda con: ${needText}.\n¿Pueden decirme si hay ayuda gratuita para estudiantes, qué documentos necesito y cuál es la fecha límite?\n\nMuchas gracias.\n[Tu nombre] [Tu escuela]`,
     ur: `السلام علیکم،\n\nمیں ${place} میں ایک طالب علم ہوں۔ مجھے اس میں مدد چاہیے: ${needText}۔\nکیا آپ بتا سکتے ہیں کہ طلبہ کے لیے مفت مدد ہے، کون سے دستاویزات چاہیے اور آخری تاریخ کیا ہے؟\n\nبہت شکریہ۔\n[آپ کا نام] [آپ کا اسکول]`,
+    uk: `Доброго дня,\n\nЯ учень у місті ${place}. Мені потрібна допомога з: ${needText}.\nЧи можете сказати, чи є безкоштовна допомога для учнів, які документи потрібні та який термін?\n\nДуже дякую.\n[Твоє ім'я] [Твоя школа]`,
+    "zh-CN": `你好，\n\n我是 ${place} 的一名学生。我需要这方面的帮助：${needText}。\n请问有给学生的免费帮助吗？需要哪些文件，截止日期是什么时候？\n\n非常感谢。\n[你的名字] [你的学校]`,
   };
   const email = emailTemplates[siteLang] || `Hello,\n\nI am a student in ${place}. I need help with: ${needText}.\nCan you please tell me if there is free help for students, which documents I need, and the deadline?\n\nThank you very much.\n[Your name] [Your school]`;
   const questionTemplates: Record<string, string[]> = {
     it: ["Buongiorno, ci sono libri gratuiti o usati per studenti?", "Buongiorno, dove posso studiare gratis dopo la scuola?", "Buongiorno, c'è aiuto per mensa, trasporto o materiale scolastico?", "Buongiorno, quali documenti servono e qual è la scadenza?"],
     es: ["Hola, ¿hay libros gratis o usados para estudiantes?", "Hola, ¿dónde puedo estudiar gratis después de la escuela?", "Hola, ¿hay ayuda para comedor, transporte o materiales escolares?", "Hola, ¿qué documentos necesito y cuál es la fecha límite?"],
     ur: ["السلام علیکم، کیا طلبہ کے لیے مفت یا پرانی کتابیں ہیں؟", "السلام علیکم، اسکول کے بعد میں مفت کہاں مطالعہ کر سکتا ہوں؟", "السلام علیکم، کیا اسکول کھانے، ٹرانسپورٹ یا اسکول سامان میں مدد ہے؟", "السلام علیکم، کون سے دستاویزات چاہیے اور آخری تاریخ کیا ہے؟"],
+    uk: ["Доброго дня, чи є безкоштовні або вживані книги для учнів?", "Доброго дня, де я можу безкоштовно навчатися після школи?", "Доброго дня, чи є допомога зі шкільним харчуванням, транспортом або шкільним приладдям?", "Доброго дня, які документи мені потрібні та який термін?"],
+    "zh-CN": ["你好，有给学生的免费或二手书籍吗？", "你好，放学后我可以在哪里免费学习？", "你好，有学校餐食、交通或学习用品方面的帮助吗？", "你好，我需要哪些文件，截止日期是什么时候？"],
   };
   const questions = questionTemplates[siteLang] || [
     "Hello, are there free or used books for students?",

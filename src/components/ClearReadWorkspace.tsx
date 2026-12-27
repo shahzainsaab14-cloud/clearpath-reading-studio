@@ -44,7 +44,7 @@ import {
   type FontChoice,
   type ReadingDocument,
 } from "@/lib/reading";
-import { pickBrowserVoice } from "@/lib/speech";
+import { detectSpeechLanguage, pickBrowserVoice } from "@/lib/speech";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   STUDENT_SECTIONS,
@@ -61,8 +61,13 @@ const FONT_FAMILIES: Record<FontChoice, string> = {
 };
 
 type SourceTab = "samples" | "paste" | "pdf";
-type SpeechStatus = "idle" | "loading" | "playing" | "paused";
+type SpeechStatus = "idle" | "playing" | "paused";
 type SpeechEngine = "neural" | "browser";
+/** fast = instant browser voice, every language. quality = optional Kokoro
+ * (English only, downloads once); browser voice covers until it is ready. */
+type VoiceMode = "fast" | "quality";
+const VOICE_MODE_KEY = "clearstudent-voice-mode";
+const NEURAL_VOICE_KEY = "clearstudent-neural-voice";
 type NeuralVoice = "am_michael" | "af_bella" | "bf_emma";
 type NeuralModel = {
   generate: (
@@ -180,7 +185,16 @@ export function ClearReadWorkspace() {
   const [focusRuler, setFocusRuler] = useState(false);
   const [focusY, setFocusY] = useState(150);
   const [rate, setRate] = useState(1);
-  const [neuralVoice, setNeuralVoice] = useState<NeuralVoice>("am_michael");
+  const [voiceMode, setVoiceMode] = useState<VoiceMode>(() => {
+    try { return localStorage.getItem(VOICE_MODE_KEY) === "quality" ? "quality" : "fast"; }
+    catch { return "fast"; }
+  });
+  const [neuralVoice, setNeuralVoice] = useState<NeuralVoice>(() => {
+    try {
+      const saved = localStorage.getItem(NEURAL_VOICE_KEY);
+      return saved === "af_bella" || saved === "bf_emma" ? saved : "am_michael";
+    } catch { return "am_michael"; }
+  });
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>("idle");
   const [speechSupported, setSpeechSupported] = useState(false);
   const [speechMessage, setSpeechMessage] = useState("");
@@ -188,21 +202,27 @@ export function ClearReadWorkspace() {
   const [currentSentence, setCurrentSentence] = useState(0);
   const [keyDetailsOpen, setKeyDetailsOpen] = useState(false);
   const [keySelection, setKeySelection] = useState<{ documentText: string; index: number } | null>(null);
+  const [planProfile, setPlanProfile] = useState<StudentProfile>(() => readStudentProfile());
+  useEffect(() => {
+    const onProfile = (event: Event) => { const d=(event as CustomEvent<StudentProfile>).detail; if(d) setPlanProfile(d); };
+    window.addEventListener(STUDENT_PROFILE_EVENT, onProfile);
+    return () => window.removeEventListener(STUDENT_PROFILE_EVENT, onProfile);
+  }, []);
   const focusContainerRef = useRef<HTMLDivElement>(null);
   const sentenceRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const speechSessionRef = useRef(0);
   const rateRef = useRef(rate);
-  const speechEngineRef = useRef<SpeechEngine>("neural");
-  const neuralVoiceRef = useRef<NeuralVoice>("am_michael");
+  const speechEngineRef = useRef<SpeechEngine>("browser");
+  const voiceModeRef = useRef<VoiceMode>(voiceMode);
+  const neuralVoiceRef = useRef<NeuralVoice>(neuralVoice);
   const neuralModelReadyRef = useRef(false);
   const neuralDownloadPercentRef = useRef<number | null>(null);
   const neuralFailedRef = useRef(false);
-  const neuralErrorRef = useRef("");
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const neuralModelRef = useRef<Promise<NeuralModel> | null>(null);
-  const audioCacheRef = useRef<Map<number, Promise<Blob>>>(new Map());
+  const audioCacheRef = useRef<Map<number, { promise: Promise<Blob>; blob: Blob | null }>>(new Map());
   const startSpeechRef = useRef<(index: number, session: number) => Promise<void>>(async () => {});
 
   const readability = useMemo(() => getReadability(documentData.text), [documentData.text]);
@@ -245,9 +265,11 @@ export function ClearReadWorkspace() {
 
   useEffect(() => {
     setSpeechSupported(
-      typeof Audio !== "undefined" ||
-        ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window),
+      ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window) ||
+        typeof Audio !== "undefined",
     );
+    // Chrome loads the voice list async; ask now so Play is instant later.
+    window.speechSynthesis?.getVoices();
     return () => {
       speechSessionRef.current += 1;
       releaseAudio();
@@ -343,35 +365,45 @@ export function ClearReadWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (neuralDownloadPercent === null || speechStatus !== "loading" || neuralModelReadyRef.current) return;
+    if (neuralDownloadPercent === null || neuralModelReadyRef.current) return;
+    if (voiceModeRef.current !== "quality") return;
     setSpeechMessage(
-      `Downloading voice model… ${neuralDownloadPercent}% (first time only, please wait)`,
+      speechStatus === "playing" || speechStatus === "paused"
+        ? `Fast voice now · quality voice downloading ${neuralDownloadPercent}%`
+        : `Quality voice downloading ${neuralDownloadPercent}% · Play still starts fast`,
     );
   }, [neuralDownloadPercent, speechStatus]);
 
+  // Kokoro is 90MB+: never download it unasked. Only the user's explicit
+  // "quality" choice starts it, and Play never waits for it (see startSpeech).
   useEffect(() => {
-    if (!speechSupported) return;
-    const warmUp = () => {
-      void getNeuralModel().catch(() => undefined);
-    };
-    warmUp();
-  }, [getNeuralModel, speechSupported]);
+    if (voiceMode !== "quality" || neuralFailedRef.current) return;
+    void getNeuralModel().catch(() => {
+      neuralFailedRef.current = true;
+    });
+  }, [getNeuralModel, voiceMode]);
 
   const prepareNeuralAudio = useCallback(
     async (index: number) => {
       const sentence = sentences[index];
       if (!sentence) throw new Error("Sentence unavailable");
-      let request = audioCacheRef.current.get(index);
-      if (!request) {
-        request = getNeuralModel()
+      let entry = audioCacheRef.current.get(index);
+      if (!entry) {
+        const promise = getNeuralModel()
           .then((model) => model.generate(sentence.text, { voice: neuralVoiceRef.current }))
-          .then((audio) => audio.toBlob());
-        audioCacheRef.current.set(index, request);
+          .then((audio) => audio.toBlob())
+          .then((blob) => {
+            const current = audioCacheRef.current.get(index);
+            if (current) current.blob = blob;
+            return blob;
+          });
+        entry = { promise, blob: null };
+        audioCacheRef.current.set(index, entry);
       }
       try {
-        return await request;
+        return await entry.promise;
       } catch (error) {
-        if (audioCacheRef.current.get(index) === request) audioCacheRef.current.delete(index);
+        if (audioCacheRef.current.get(index) === entry) audioCacheRef.current.delete(index);
         throw error;
       }
     },
@@ -384,7 +416,6 @@ export function ClearReadWorkspace() {
       releaseAudio();
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
       utteranceRef.current = null;
-      audioCacheRef.current.clear();
       setSpeechStatus("idle");
       setSpeechMessage("");
       if (reset) setCurrentSentence(0);
@@ -408,7 +439,7 @@ export function ClearReadWorkspace() {
   };
 
   const startBrowserSpeech = useCallback(
-    (index: number, session: number, message = "Browser voice fallback") => {
+    (index: number, session: number, message = "Fast voice") => {
       if (session !== speechSessionRef.current) return;
       const sentence = sentences[index];
       if (!sentence) {
@@ -418,14 +449,18 @@ export function ClearReadWorkspace() {
       }
       if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
         setSpeechStatus("idle");
-        setSpeechMessage(`Neural voice could not load${neuralErrorRef.current ? `: ${neuralErrorRef.current}` : ""}`);
+        setSpeechMessage("Read aloud is not supported by this browser.");
         return;
       }
       speechEngineRef.current = "browser";
       releaseAudio();
       const utterance = new SpeechSynthesisUtterance(sentence.text);
       utterance.rate = rateRef.current;
-      const selectedVoice = pickBrowserVoice(window.speechSynthesis.getVoices());
+      // Speak the document's language, not just English: script/stopword
+      // detection per sentence, site language as the fallback.
+      const language = detectSpeechLanguage(sentence.text, readStudentProfile().language);
+      utterance.lang = language;
+      const selectedVoice = pickBrowserVoice(window.speechSynthesis.getVoices(), language);
       if (selectedVoice) utterance.voice = selectedVoice;
       utteranceRef.current = utterance;
       utterance.onend = () => {
@@ -439,16 +474,17 @@ export function ClearReadWorkspace() {
           setSpeechMessage("");
         }
       };
-      utterance.onerror = () => {
+      utterance.onerror = (event) => {
         if (session !== speechSessionRef.current) return;
+        if (event.error === "interrupted" || event.error === "canceled") return;
         setSpeechStatus("idle");
-        setSpeechMessage(`Voice could not start${neuralErrorRef.current ? `: ${neuralErrorRef.current}` : ". Try again."}`);
+        setSpeechMessage("Voice could not start. Try again.");
       };
       try {
         window.speechSynthesis.speak(utterance);
       } catch {
         setSpeechStatus("idle");
-        setSpeechMessage(`Voice could not start${neuralErrorRef.current ? `: ${neuralErrorRef.current}` : ". Try again."}`);
+        setSpeechMessage("Voice could not start. Try again.");
         return;
       }
       setSpeechStatus("playing");
@@ -457,83 +493,99 @@ export function ClearReadWorkspace() {
     [releaseAudio, sentences],
   );
 
+  // Only called with audio that is already generated, so quality mode
+  // never makes the user wait in silence.
   const startNeuralSpeech = useCallback(
-    async (index: number, session: number) => {
+    async (index: number, session: number, blob: Blob) => {
       if (session !== speechSessionRef.current) return;
-      try {
-        setSpeechStatus("loading");
-        setSpeechMessage(
-          neuralModelReadyRef.current ? "Preparing neural audio…" : "Downloading voice model… first time only, please wait",
-        );
-        const blob = await prepareNeuralAudio(index);
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.preload = "auto";
+      audio.playbackRate = rateRef.current;
+      speechEngineRef.current = "neural";
+      audioRef.current = audio;
+      audioUrlRef.current = url;
+      audio.onended = () => {
+        if (audioUrlRef.current === url) {
+          URL.revokeObjectURL(url);
+          audioUrlRef.current = null;
+          audioRef.current = null;
+        }
         if (session !== speechSessionRef.current) return;
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.preload = "auto";
-        audio.playbackRate = rateRef.current;
-        speechEngineRef.current = "neural";
-        audioRef.current = audio;
-        audioUrlRef.current = url;
-        audio.onended = () => {
-          if (audioUrlRef.current === url) {
-            URL.revokeObjectURL(url);
-            audioUrlRef.current = null;
-            audioRef.current = null;
-          }
-          if (session !== speechSessionRef.current) return;
-          const nextIndex = index + 1;
-          if (nextIndex < sentences.length) {
-            setCurrentSentence(nextIndex);
-            void startSpeechRef.current(nextIndex, session);
-          } else {
-            setSpeechStatus("idle");
-            setSpeechMessage("");
-          }
-        };
-        audio.onerror = () => {
-          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
-          neuralFailedRef.current = true;
-          releaseAudio();
-          startBrowserSpeech(index, session);
-        };
-        await audio.play();
-        if (session !== speechSessionRef.current) return;
-        setSpeechStatus("playing");
-        setSpeechMessage(`Neural voice · ${neuralVoiceRef.current}`);
-        // Prepare the next sentences while this one plays, so there is no
-        // long pause between phrases. Sequential, not parallel: generating
-        // two at once on one model slows down the next sentence.
-        void (async () => {
-          for (const next of [index + 1, index + 2]) {
-            if (next >= sentences.length || session !== speechSessionRef.current) return;
-            try {
-              await prepareNeuralAudio(next);
-            } catch {
-              return;
-            }
-          }
-        })();
-      } catch (error) {
-        if (session !== speechSessionRef.current || speechEngineRef.current === "browser") return;
-        neuralFailedRef.current = true;
-        neuralErrorRef.current = error instanceof Error ? error.message : String(error);
+        const nextIndex = index + 1;
+        if (nextIndex < sentences.length) {
+          setCurrentSentence(nextIndex);
+          void startSpeechRef.current(nextIndex, session);
+        } else {
+          setSpeechStatus("idle");
+          setSpeechMessage("");
+        }
+      };
+      audio.onerror = () => {
+        if (session !== speechSessionRef.current || audioRef.current !== audio) return;
         releaseAudio();
         startBrowserSpeech(index, session);
+      };
+      try {
+        await audio.play();
+      } catch {
+        if (session !== speechSessionRef.current) return;
+        releaseAudio();
+        startBrowserSpeech(index, session);
+        return;
       }
+      if (session !== speechSessionRef.current) return;
+      setSpeechStatus("playing");
+      setSpeechMessage(`Quality voice · ${neuralVoiceRef.current}`);
     },
-    [prepareNeuralAudio, releaseAudio, sentences.length, startBrowserSpeech],
+    [releaseAudio, sentences.length, startBrowserSpeech],
+  );
+
+  // Generate upcoming Kokoro audio in the background (sequential: parallel
+  // generation on one model slows the next sentence down).
+  const prefetchNeural = useCallback(
+    (fromIndex: number, session: number) => {
+      void (async () => {
+        for (let next = fromIndex; next < Math.min(fromIndex + 2, sentences.length); next += 1) {
+          if (session !== speechSessionRef.current || voiceModeRef.current !== "quality") return;
+          try {
+            await prepareNeuralAudio(next);
+          } catch {
+            neuralFailedRef.current = true;
+            return;
+          }
+        }
+      })();
+    },
+    [prepareNeuralAudio, sentences.length],
   );
 
   const startSpeech = useCallback(
     async (index: number, session: number) => {
       if (session !== speechSessionRef.current) return;
-      if (neuralFailedRef.current) {
-        startBrowserSpeech(index, session);
-      } else {
-        await startNeuralSpeech(index, session);
+      const qualityWanted = voiceModeRef.current === "quality" && !neuralFailedRef.current;
+      if (qualityWanted) {
+        prefetchNeural(index, session);
+        const readyBlob = audioCacheRef.current.get(index)?.blob;
+        if (readyBlob) {
+          await startNeuralSpeech(index, session, readyBlob);
+          return;
+        }
+        // Not ready yet: speak NOW with the fast voice. Quality takes over
+        // at a later sentence once its audio exists. No waiting, ever.
+        const percent = neuralDownloadPercentRef.current;
+        startBrowserSpeech(
+          index,
+          session,
+          neuralModelReadyRef.current
+            ? "Fast voice now · quality voice preparing"
+            : `Fast voice now · quality voice downloading${percent !== null ? ` ${percent}%` : ""}`,
+        );
+        return;
       }
+      startBrowserSpeech(index, session);
     },
-    [startBrowserSpeech, startNeuralSpeech],
+    [prefetchNeural, startBrowserSpeech, startNeuralSpeech],
   );
 
   useEffect(() => {
@@ -542,6 +594,7 @@ export function ClearReadWorkspace() {
 
   const loadDocument = (nextDocument: ReadingDocument) => {
     stopSpeech();
+    audioCacheRef.current.clear();
     setDocumentData(nextDocument);
     setPdfError("");
     setPasteError("");
@@ -550,7 +603,7 @@ export function ClearReadWorkspace() {
   };
 
   const handlePlayPause = () => {
-    if (!speechSupported || !sentences.length || speechStatus === "loading") return;
+    if (!speechSupported || !sentences.length) return;
     if (speechStatus === "playing") {
       if (speechEngineRef.current === "neural") audioRef.current?.pause();
       else window.speechSynthesis.pause();
@@ -576,14 +629,12 @@ export function ClearReadWorkspace() {
     }
     releaseAudio();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    audioCacheRef.current.clear();
-    speechEngineRef.current = "neural";
+    speechEngineRef.current = "browser";
     neuralFailedRef.current = false;
     const session = speechSessionRef.current + 1;
     speechSessionRef.current = session;
     const startIndex = Math.min(currentSentence, sentences.length - 1);
     setCurrentSentence(startIndex);
-    setSpeechStatus("loading");
     void startSpeechRef.current(startIndex, session);
   };
 
@@ -602,19 +653,43 @@ export function ClearReadWorkspace() {
     void startSpeechRef.current(currentSentence, session);
   };
 
-  const handleNeuralVoiceChange = (nextVoice: NeuralVoice) => {
-    if (nextVoice === neuralVoiceRef.current) return;
-    const restartNeural = speechStatus !== "idle" && speechEngineRef.current === "neural";
-    const startIndex = currentSentence;
-    if (restartNeural) stopSpeech(false);
-    else audioCacheRef.current.clear();
-    neuralVoiceRef.current = nextVoice;
-    setNeuralVoice(nextVoice);
-    if (speechStatus === "idle") setSpeechMessage("");
-    if (restartNeural) {
+  const handleVoiceModeChange = (nextMode: VoiceMode) => {
+    if (nextMode === voiceModeRef.current) return;
+    voiceModeRef.current = nextMode;
+    setVoiceMode(nextMode);
+    try { localStorage.setItem(VOICE_MODE_KEY, nextMode); } catch { /* private mode */ }
+    if (nextMode === "quality") {
+      neuralFailedRef.current = false;
+      setSpeechMessage(
+        neuralModelReadyRef.current
+          ? "Quality voice ready · English only"
+          : "Quality voice downloading in background · Play still starts fast",
+      );
+    } else if (speechStatus === "idle") {
+      setSpeechMessage("");
+    }
+    // Switching mid-read restarts the current sentence on the new mode;
+    // fast mode speaks instantly either way.
+    if (speechStatus !== "idle") {
+      const startIndex = currentSentence;
+      stopSpeech(false);
       const session = speechSessionRef.current + 1;
       speechSessionRef.current = session;
-      setSpeechStatus("loading");
+      void startSpeechRef.current(startIndex, session);
+    }
+  };
+
+  const handleNeuralVoiceChange = (nextVoice: NeuralVoice) => {
+    if (nextVoice === neuralVoiceRef.current) return;
+    neuralVoiceRef.current = nextVoice;
+    setNeuralVoice(nextVoice);
+    try { localStorage.setItem(NEURAL_VOICE_KEY, nextVoice); } catch { /* private mode */ }
+    audioCacheRef.current.clear(); // old voice's audio is useless now
+    if (speechStatus !== "idle" && speechEngineRef.current === "neural") {
+      const startIndex = currentSentence;
+      stopSpeech(false);
+      const session = speechSessionRef.current + 1;
+      speechSessionRef.current = session;
       void startSpeechRef.current(startIndex, session);
     }
   };
@@ -626,7 +701,6 @@ export function ClearReadWorkspace() {
     if (continuePlaying) {
       const session = speechSessionRef.current + 1;
       speechSessionRef.current = session;
-      setSpeechStatus(speechEngineRef.current === "browser" ? "playing" : "loading");
       void startSpeechRef.current(index, session);
     }
   };
@@ -729,13 +803,11 @@ export function ClearReadWorkspace() {
       : {};
 
   const speechButtonLabel =
-    speechStatus === "loading"
-      ? "Loading"
-      : speechStatus === "playing"
-        ? "Pause"
-        : speechStatus === "paused"
-          ? "Resume"
-          : "Play";
+    speechStatus === "playing"
+      ? "Pause"
+      : speechStatus === "paused"
+        ? "Resume"
+        : "Play";
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -1127,33 +1199,52 @@ export function ClearReadWorkspace() {
               <Headphones size={12} /> Read aloud
             </h2>
             <div className="mb-3">
-              <label className="mb-2 block text-xs font-medium">English neural voice</label>
+              <label className="mb-2 block text-xs font-medium">Voice</label>
               <Select
-                value={neuralVoice}
-                onValueChange={(value) => handleNeuralVoiceChange(value as NeuralVoice)}
+                value={voiceMode}
+                onValueChange={(value) => handleVoiceModeChange(value as VoiceMode)}
               >
-                <SelectTrigger aria-label="English neural voice" className="h-9 bg-card text-xs shadow-none">
+                <SelectTrigger aria-label="Voice" className="h-9 bg-card text-xs shadow-none">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {NEURAL_VOICES.map((voice) => (
-                    <SelectItem key={voice.id} value={voice.id} className="text-xs">
-                      {voice.id} · {voice.label}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="fast" className="text-xs">
+                    Fast voice · instant, all languages
+                  </SelectItem>
+                  <SelectItem value="quality" className="text-xs">
+                    Quality voice · English, downloads once
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {voiceMode === "quality" && (
+              <div className="mb-3">
+                <label className="mb-2 block text-xs font-medium">Quality voice (English)</label>
+                <Select
+                  value={neuralVoice}
+                  onValueChange={(value) => handleNeuralVoiceChange(value as NeuralVoice)}
+                >
+                  <SelectTrigger aria-label="Quality voice (English)" className="h-9 bg-card text-xs shadow-none">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {NEURAL_VOICES.map((voice) => (
+                      <SelectItem key={voice.id} value={voice.id} className="text-xs">
+                        {voice.id} · {voice.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="speech-controls">
               <button
                 type="button"
                 className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-45"
                 onClick={handlePlayPause}
-                disabled={!speechSupported || !sentences.length || speechStatus === "loading"}
+                disabled={!speechSupported || !sentences.length}
               >
-                {speechStatus === "loading" ? (
-                  <LoaderCircle size={13} className="animate-spin" />
-                ) : speechStatus === "playing" ? (
+                {speechStatus === "playing" ? (
                   <Pause size={13} />
                 ) : (
                   <Play size={13} />
@@ -1174,8 +1265,9 @@ export function ClearReadWorkspace() {
               </div>
             </div>
             <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-              First play downloads the voice once, so it may take a little time. After that, it
-              starts faster.
+              {voiceMode === "quality"
+                ? "Play starts fast right away. The quality voice joins when it is ready."
+                : "Starts right away, in the language of your document. Nothing to download."}
             </p>
             <div className="speed-options" aria-label="Read aloud speed">
               {[0.75, 1, 1.25, 1.5].map((speed) => (
@@ -1196,7 +1288,7 @@ export function ClearReadWorkspace() {
                 className={`mt-3 flex items-center gap-1.5 text-[10px] leading-4 ${speechStatus === "idle" ? "text-destructive" : "text-muted-foreground"}`}
                 role="status"
               >
-                {speechStatus === "loading" && (
+                {voiceMode === "quality" && !neuralModelReadyRef.current && (
                   <LoaderCircle size={11} className="shrink-0 animate-spin" />
                 )}
                 <span>{speechMessage}</span>

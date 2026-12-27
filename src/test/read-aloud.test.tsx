@@ -7,7 +7,7 @@ const kokoro = vi.hoisted(() => ({
   generate: vi.fn(),
 }));
 
-vi.mock("kokoro-js", () => ({
+vi.mock("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm", () => ({
   KokoroTTS: { from_pretrained: kokoro.fromPretrained },
 }));
 
@@ -47,6 +47,7 @@ class FakeAudio {
 
 class FakeUtterance {
   rate = 1;
+  lang = "";
   voice: { name: string; lang: string; default: boolean } | null = null;
   onend: (() => void) | null = null;
   onerror: (() => void) | null = null;
@@ -54,7 +55,6 @@ class FakeUtterance {
 }
 
 let utterances: FakeUtterance[] = [];
-let idleCallbacks: IdleRequestCallback[] = [];
 let speechMock: {
   cancel: ReturnType<typeof vi.fn>;
   pause: ReturnType<typeof vi.fn>;
@@ -63,31 +63,12 @@ let speechMock: {
   getVoices: () => Array<{ name: string; lang: string; default: boolean }>;
 };
 
-const runIdleWarmup = async () => {
-  const callback = idleCallbacks.shift();
-  expect(callback).toBeDefined();
-  await act(async () => {
-    callback?.({ didTimeout: false, timeRemaining: () => 50 } as IdleDeadline);
-  });
-};
-
 beforeEach(() => {
   FakeAudio.instances = [];
   utterances = [];
-  idleCallbacks = [];
+  localStorage.clear();
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
-  Object.defineProperty(window, "requestIdleCallback", {
-    configurable: true,
-    value: vi.fn((callback: IdleRequestCallback) => {
-      idleCallbacks.push(callback);
-      return idleCallbacks.length;
-    }),
-  });
-  Object.defineProperty(window, "cancelIdleCallback", {
-    configurable: true,
-    value: vi.fn(),
-  });
   Object.defineProperty(URL, "createObjectURL", {
     configurable: true,
     value: vi.fn(() => "blob:controlled-audio"),
@@ -126,109 +107,99 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "gpu");
-  Reflect.deleteProperty(window, "requestIdleCallback");
-  Reflect.deleteProperty(window, "cancelIdleCallback");
 });
 
-describe("neural read aloud", () => {
-  it("warms up during idle, uses q4f16, and prefetches only the next sentence", async () => {
-    Object.defineProperty(navigator, "gpu", { configurable: true, value: {} });
+const openRead = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: /Open a PDF or paste text/ }));
+  await screen.findByRole("button", { name: "Play" });
+};
+
+const chooseQualityVoice = async () => {
+  const selector = await screen.findByRole("combobox", { name: "Voice" });
+  fireEvent.keyDown(selector, { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: "Quality voice · English, downloads once" }));
+};
+
+describe("read aloud: fast voice primary, quality voice optional", () => {
+  it("plays instantly with the browser voice and never downloads Kokoro by default", async () => {
     render(<ClearReadWorkspace />);
-    const play = await screen.findByRole("button", { name: "Play" });
+    await openRead();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+
+    expect(await screen.findByText("Fast voice", { exact: true })).toBeVisible();
+    expect(utterances).toHaveLength(1);
+    expect(utterances[0]?.voice?.name).toBe("Microsoft Ava Online (Natural)");
     expect(kokoro.fromPretrained).not.toHaveBeenCalled();
+    expect(FakeAudio.instances).toHaveLength(0);
 
-    await runIdleWarmup();
-    expect(kokoro.fromPretrained).toHaveBeenCalledWith(
-      "onnx-community/Kokoro-82M-v1.0-ONNX",
-      { dtype: "q4f16", device: "webgpu" },
-    );
-    expect(screen.queryByText("Loading neural voice…", { exact: true })).not.toBeInTheDocument();
-
-    fireEvent.click(play);
-    expect(await screen.findByText("Neural voice · am_michael", { exact: true })).toBeVisible();
-    await waitFor(() => expect(kokoro.generate).toHaveBeenCalledTimes(2));
-    expect(kokoro.generate).toHaveBeenNthCalledWith(1, expect.any(String), { voice: "am_michael" });
-
-    fireEvent.click(screen.getByRole("button", { name: "1.5 times reading speed" }));
-    expect(FakeAudio.instances.at(-1)?.playbackRate).toBe(1.5);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(FakeAudio.instances.at(-1)?.paused).toBe(true);
     fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
-    expect(FakeAudio.instances.at(-1)?.paused).toBe(false);
+    expect(speechMock.pause).toHaveBeenCalledOnce();
+    expect(speechMock.resume).toHaveBeenCalledOnce();
 
-    act(() => FakeAudio.instances.at(-1)?.finish());
+    fireEvent.click(screen.getByRole("button", { name: "1.25 times reading speed" }));
+    await waitFor(() => expect(utterances).toHaveLength(2));
+    expect(utterances.at(-1)?.rate).toBe(1.25);
+
+    act(() => utterances.at(-1)?.onend?.());
     await waitFor(() => expect(screen.getByLabelText("Current sentence")).toHaveTextContent("2/30"));
-    fireEvent.click(screen.getByRole("button", {
-      name: "Silence is required inside the examination room and in nearby corridors.",
-    }));
-    await waitFor(() => expect(screen.getByLabelText("Current sentence")).toHaveTextContent("15/30"));
-    expect(FakeAudio.instances.at(-1)?.playbackRate).toBe(1.5);
     fireEvent.click(screen.getByRole("button", { name: "Stop read aloud" }));
     expect(screen.getByLabelText("Current sentence")).toHaveTextContent("1/30");
+    expect(kokoro.fromPretrained).not.toHaveBeenCalled();
   });
 
-  it("speaks immediately with an English Natural browser voice while Kokoro loads", async () => {
-    Object.defineProperty(navigator, "gpu", { configurable: true, value: {} });
+  it("quality mode speaks fast first, then Kokoro joins at a sentence boundary", async () => {
     let releaseModel: (() => void) | undefined;
-    const modelGate = new Promise<void>((resolve) => {
-      releaseModel = resolve;
-    });
+    const modelGate = new Promise<void>((resolve) => { releaseModel = resolve; });
     kokoro.fromPretrained.mockImplementationOnce(async () => {
       await modelGate;
       return { generate: kokoro.generate };
     });
     render(<ClearReadWorkspace />);
-    fireEvent.click(await screen.findByRole("button", { name: "Play" }));
+    await openRead();
+    await chooseQualityVoice();
+    await waitFor(() => expect(kokoro.fromPretrained).toHaveBeenCalled());
 
-    expect(await screen.findByText("Browser voice · neural loading", { exact: true })).toBeVisible();
-    expect(utterances[0]?.voice?.name).toBe("Microsoft Ava Online (Natural)");
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
-    expect(speechMock.pause).toHaveBeenCalledOnce();
-    expect(speechMock.resume).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "1.25 times reading speed" }));
-    await waitFor(() => expect(utterances).toHaveLength(2));
-    expect(utterances.at(-1)?.rate).toBe(1.25);
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    // No waiting for the download: fast voice is already speaking.
+    expect(await screen.findByText(/Fast voice now · quality voice downloading/)).toBeVisible();
+    expect(utterances).toHaveLength(1);
+    expect(FakeAudio.instances).toHaveLength(0);
 
-    await act(async () => {
-      releaseModel?.();
-      await modelGate;
-    });
+    await act(async () => { releaseModel?.(); await modelGate; });
+    await waitFor(() => expect(kokoro.generate).toHaveBeenCalled());
     act(() => utterances.at(-1)?.onend?.());
-    expect(await screen.findByText("Neural voice · am_michael", { exact: true })).toBeVisible();
+
+    expect(await screen.findByText("Quality voice · am_michael", { exact: true })).toBeVisible();
     expect(screen.getByLabelText("Current sentence")).toHaveTextContent("2/30");
-    expect(FakeAudio.instances.at(-1)?.playbackRate).toBe(1.25);
+    fireEvent.click(screen.getByRole("button", { name: "Stop read aloud" }));
+  });
+
+  it("quality mode failure never blocks: fast voice keeps reading", async () => {
+    kokoro.fromPretrained.mockRejectedValue(new Error("Controlled neural failure"));
+    render(<ClearReadWorkspace />);
+    await openRead();
+    await chooseQualityVoice();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+
+    expect(await screen.findByText(/Fast voice now/)).toBeVisible();
+    act(() => utterances.at(-1)?.onend?.());
+    await waitFor(() => expect(screen.getByLabelText("Current sentence")).toHaveTextContent("2/30"));
+    expect(utterances.length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole("button", { name: "Stop read aloud" }));
     expect(speechMock.cancel).toHaveBeenCalled();
   });
 
-  it("offers only the three selected English neural voices", async () => {
+  it("quality mode offers the three English voices and remembers the choice", async () => {
     render(<ClearReadWorkspace />);
-    const selector = await screen.findByRole("combobox", { name: "English neural voice" });
+    await openRead();
+    await chooseQualityVoice();
+    const selector = await screen.findByRole("combobox", { name: "Quality voice (English)" });
     fireEvent.keyDown(selector, { key: "ArrowDown" });
     expect(await screen.findByRole("option", { name: "am_michael · US Clear" })).toBeVisible();
     expect(screen.getByRole("option", { name: "af_bella · US Warm" })).toBeVisible();
-    const emma = screen.getByRole("option", { name: "bf_emma · UK Clear" });
-    expect(screen.getAllByRole("option")).toHaveLength(3);
-    fireEvent.click(emma);
-    await runIdleWarmup();
-    fireEvent.click(screen.getByRole("button", { name: "Play" }));
-    expect(await screen.findByText("Neural voice · bf_emma", { exact: true })).toBeVisible();
-    expect(kokoro.generate).toHaveBeenNthCalledWith(1, expect.any(String), { voice: "bf_emma" });
-  });
-
-  it("uses WASM q4 and retains browser fallback when neural loading fails", async () => {
-    kokoro.fromPretrained.mockRejectedValue(new Error("Controlled neural failure"));
-    render(<ClearReadWorkspace />);
-    await runIdleWarmup();
-    expect(kokoro.fromPretrained).toHaveBeenCalledWith(
-      "onnx-community/Kokoro-82M-v1.0-ONNX",
-      { dtype: "q4", device: "wasm" },
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Play" }));
-    expect(await screen.findByText("Browser voice · neural loading", { exact: true })).toBeVisible();
-    expect(utterances[0]?.voice?.name).toBe("Microsoft Ava Online (Natural)");
-    fireEvent.click(screen.getByRole("button", { name: "Stop read aloud" }));
-    expect(speechMock.cancel).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("option", { name: "bf_emma · UK Clear" }));
+    expect(localStorage.getItem("clearstudent-voice-mode")).toBe("quality");
+    expect(localStorage.getItem("clearstudent-neural-voice")).toBe("bf_emma");
   });
 });

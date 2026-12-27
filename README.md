@@ -79,4 +79,4 @@ AI tools were used and are disclosed here. Lovable was used to scaffold and iter
 
 ## Site-wide language
 
-Use the Language selector in the header. It is locked to the 10 main student languages: English, Italian, Urdu, Spanish, French, German, Portuguese, Arabic, Hindi and Punjabi. Interface text uses built-in dictionaries only — no external translation API is called, and document text is never sent for translation. Urdu and Arabic use right-to-left layout.
+Use the Language selector in the header. It is locked to the 12 main student languages: English, Italian, Urdu, Spanish, French, German, Portuguese, Arabic, Hindi, Punjabi, Ukrainian and Chinese. Interface text uses built-in dictionaries only — no external translation API is called, and document text is never sent for translation. Urdu and Arabic use right-to-left layout.
