@@ -28,7 +28,6 @@ describe("browser speech fallback", () => {
   });
 });
 
-import { detectSpeechLanguage } from "@/lib/speech";
 
 describe("multilingual fast voice", () => {
   it("picks a voice in the document language over a fancier English one", () => {
@@ -73,5 +72,8 @@ describe("online fast voice", () => {
     expect(url).toContain("translate.google.com/translate_tts");
     expect(url).toContain("tl=it");
     expect(url).toContain("q=Ciao+studente");
+    expect(onlineTtsUrl("Hello & goodbye?", "en", "translate.googleapis.com"))
+      .toContain("translate.googleapis.com/translate_tts");
+    expect(onlineTtsUrl("Hello & goodbye?", "en")).toContain("q=Hello+%26+goodbye%3F");
   });
 });

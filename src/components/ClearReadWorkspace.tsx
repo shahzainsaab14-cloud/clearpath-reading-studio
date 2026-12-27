@@ -256,6 +256,7 @@ export function ClearReadWorkspace() {
     if (audio) {
       audio.onended = null;
       audio.onerror = null;
+      audio.onplaying = null;
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
@@ -600,7 +601,7 @@ export function ClearReadWorkspace() {
       releaseAudio();
       const language = detectSpeechLanguage(sentence.text, readStudentProfile().language);
       const chunks = chunkSpeechText(sentence.text, 120, 180);
-      const playChunk = (chunkIndex: number) => {
+      const playChunk = (chunkIndex: number, attempt = 0) => {
         if (session !== speechSessionRef.current) return;
         const chunk = chunks[chunkIndex];
         if (chunk === undefined) {
@@ -614,25 +615,60 @@ export function ClearReadWorkspace() {
           }
           return;
         }
-        const audio = new Audio(onlineTtsUrl(chunk, language));
-        audio.preload = "auto";
+        // CRITICAL ORDER: `new Audio(url)` starts loading immediately,
+        // before any later property assignment runs, so setting
+        // referrerPolicy afterwards is too late — the request goes out
+        // with the page as Referer and Google 404s it (live failure:
+        // online error -> browser fallback -> "voice didn't start").
+        // Create the element empty, set the policy, THEN set src.
+        const audio = new Audio();
         audio.referrerPolicy = "no-referrer";
+        audio.preload = "auto";
         audio.playbackRate = rateRef.current;
         audioRef.current = audio;
-        let fellBack = false;
+        let settled = false;
+        let watchdog: number | null = null;
+        const clearWatchdog = () => {
+          if (watchdog !== null) window.clearTimeout(watchdog);
+          watchdog = null;
+        };
         const fallback = () => {
-          if (fellBack || session !== speechSessionRef.current || audioRef.current !== audio) return;
-          fellBack = true;
+          if (settled || session !== speechSessionRef.current || audioRef.current !== audio) return;
+          settled = true;
+          clearWatchdog();
           releaseAudio();
+          if (attempt < 1) {
+            // One online retry on the alternate Google host before
+            // dropping to the browser voice (which may not exist in
+            // headless/cloud browsers at all).
+            playChunk(chunkIndex, attempt + 1);
+            return;
+          }
           startBrowserSpeech(index, session, "Browser voice · local");
         };
+        audio.onplaying = () => {
+          settled = true;
+          clearWatchdog();
+          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
+          setSpeechStatus("playing");
+          setSpeechMessage(message);
+        };
         audio.onended = () => {
+          clearWatchdog();
           if (session !== speechSessionRef.current || audioRef.current !== audio) return;
           playChunk(chunkIndex + 1);
         };
         audio.onerror = fallback;
+        audio.src = onlineTtsUrl(
+          chunk,
+          language,
+          attempt === 0 ? "translate.google.com" : "translate.googleapis.com",
+        );
         setSpeechStatus("playing");
         setSpeechMessage(message);
+        // If neither playing nor error arrives (stalled network), retry
+        // instead of sitting on sentence 1 forever.
+        watchdog = window.setTimeout(fallback, 6000);
         void audio.play().catch(fallback);
       };
       playChunk(0);

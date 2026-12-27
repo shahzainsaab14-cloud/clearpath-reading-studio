@@ -156,12 +156,16 @@ export function onlineTtsLanguage(language: string): string {
   return ONLINE_TTS_LANGUAGES[normalized] ?? baseLang(normalized) ?? "en";
 }
 
-export function onlineTtsUrl(text: string, language: string): string {
+export function onlineTtsUrl(
+  text: string,
+  language: string,
+  host: "translate.google.com" | "translate.googleapis.com" = "translate.google.com",
+): string {
   const params = new URLSearchParams({
     ie: "UTF-8",
     client: "tw-ob",
     tl: onlineTtsLanguage(language),
     q: text.slice(0, 200),
   });
-  return `https://translate.google.com/translate_tts?${params.toString()}`;
+  return `https://${host}/translate_tts?${params.toString()}`;
 }
