@@ -1071,3 +1071,9 @@ h1, h2 {
 }
 
 .brand-mark{background:transparent!important;box-shadow:none!important;padding:0!important;display:flex;align-items:center;justify-content:center}
+
+/* Serious-mode: headings clear of sticky header + topbar */
+html { scroll-padding-top: 172px; }
+.student-help { padding-top: 32px; }
+.student-help h1, .student-help h2, #student-sections, #reading-workspace { scroll-margin-top: 172px; }
+@media (min-width: 640px) { .student-help { padding-top: 40px; } }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, freeTranslate, isBadTranslation } from "./LanguageSetting";
+import { LANGUAGE_OPTIONS, TRANSLATION_CACHE_KEY, freeTranslate, initialSiteLanguage, isBadTranslation } from "./LanguageSetting";
 import {
   BookOpenText,
   Calculator,
@@ -506,9 +506,11 @@ type FormGuide = {
   sentence: string;
   sentenceLang: string;
   sentenceHeading: string;
+  phrases?: string[];
 };
 
-const ITALY_GUIDES: Record<"school" | "grant" | "absence", FormGuide> = {
+type FormType = "school" | "grant" | "transport" | "exam" | "absence";
+const ITALY_GUIDES: Record<FormType, FormGuide> = {
   school: {
     label: "School enrolment / school office form",
     fields: [
@@ -536,6 +538,36 @@ const ITALY_GUIDES: Record<"school" | "grant" | "absence", FormGuide> = {
     sentence: "Buongiorno, vorrei sapere quali documenti servono per la borsa di studio e qual è la scadenza.",
     sentenceLang: "it",
     sentenceHeading: "Copy this Italian sentence",
+  },
+  transport: {
+    label: "Student transport / bus pass form",
+    fields: [
+      ["Abbonamento", "Bus/train pass for a month or school year.", true],
+      ["Tariffa studenti", "Student price. Ask if your school or family income gives a discount.", true],
+      ["ISEE", "Family income document for transport discounts in many Italian cities.", true],
+      ["Tessera", "Travel card with your photo/name. Keep it with the pass.", true],
+      ["Scadenza", "Last day to renew or send the form.", true],
+    ],
+    documents: ["Student ID / school enrolment proof", "Codice fiscale", "Photo if asked", "ISEE if you ask for a discount", "Parent/guardian ID if under 18"],
+    sentence: "Buongiorno, vorrei l'abbonamento studenti. Quali documenti servono e c'è uno sconto con ISEE?",
+    sentenceLang: "it",
+    sentenceHeading: "Copy this Italian sentence",
+    phrases: ["Buongiorno, quanto costa l'abbonamento studenti per un mese?", "Buongiorno, dove posso rinnovare la tessera?"],
+  },
+  exam: {
+    label: "Exam accommodation / disability request (DSA / IEP)",
+    fields: [
+      ["DSA / BES", "Learning difficulty / special educational needs. The school must know officially.", true],
+      ["PDP", "Personal study plan made by school and family.", true],
+      ["Strumenti compensativi", "Help tools allowed in tests, for example calculator or reading help.", true],
+      ["Misure dispensative", "Things the student does not have to do, for example reading aloud in class.", true],
+      ["Certificazione", "Official diagnosis/document. Give it only to the school office.", true],
+    ],
+    documents: ["Official certification/diagnosis", "PDP if you already have one", "Parent/guardian ID", "Previous school plan if asked"],
+    sentence: "Buongiorno, vorrei chiedere gli strumenti compensativi per le verifiche. Quali documenti devo portare?",
+    sentenceLang: "it",
+    sentenceHeading: "Copy this Italian sentence",
+    phrases: ["Buongiorno, possiamo fare un incontro per il PDP?", "Buongiorno, mio figlio/mia figlia ha una certificazione DSA. A chi devo consegnarla?"],
   },
   absence: {
     label: "Absence / late arrival note",
@@ -615,7 +647,7 @@ const LOCAL_SENTENCES: Record<string, { sentence: string; lang: string }> = {
   EG: { sentence: "مرحبًا، هل يمكنك مساعدتي في ملء هذا النموذج؟ لا أفهم هذا الجزء.", lang: "ar" },
 };
 
-function genericGuides(countryCode: string): Record<"school" | "grant" | "absence", FormGuide> {
+function genericGuides(countryCode: string): Record<FormType, FormGuide> {
   const id = ID_TERMS[countryCode] || {
     field: "National ID number",
     meaning: "Only write an ID number if the official form asks for it. Copy it exactly from the document.",
@@ -652,6 +684,33 @@ function genericGuides(countryCode: string): Record<"school" | "grant" | "absenc
       documents: ["Family income proof if asked", "Student ID", id.document, "School enrolment proof", "Grades/report if asked"],
       ...base,
     },
+    transport: {
+      label: "Student transport / bus pass form",
+      fields: [
+        ["Student pass", "Bus/train pass for students, for a month or school year."],
+        ["Student discount", "Lower price for students. Ask what proof you need."],
+        ["School proof", "Document that shows you go to this school."],
+        ["Photo card", "Travel card with your photo/name, if your city uses one."],
+        ["Deadline", "Last day to apply or renew."],
+        [id.field, id.meaning, Boolean(ID_TERMS[countryCode])],
+      ],
+      documents: ["Student ID / school enrolment proof", id.document, "Photo if asked", "Family income proof if you ask for a discount", "Parent/guardian ID if under 18"],
+      ...base,
+      phrases: ["Hello, how much is a student bus pass for one month?", "Hello, is there a discount for students or low-income families?"],
+    },
+    exam: {
+      label: "Exam accommodation / disability request (DSA / IEP)",
+      fields: [
+        ["Accommodation", "Help allowed in a test, for example extra time or reading help."],
+        ["IEP / support plan", "Official plan made by school and family for learning support."],
+        ["Diagnosis / certification", "Official document about the learning difficulty. Give it only to the school office."],
+        ["Extra time", "More minutes in a test, only if the plan allows it."],
+        ["Assistive tools", "Tools allowed in tests, for example calculator or text reader."],
+      ],
+      documents: ["Official diagnosis/certification", "IEP/support plan if you have one", "Parent/guardian ID", "Previous school plan if asked"],
+      ...base,
+      phrases: ["Hello, I would like to ask for exam accommodations. Which documents do I need?", "Hello, can we make a meeting about my support plan?"],
+    },
     absence: {
       label: "Absence / late arrival note",
       fields: [
@@ -680,7 +739,7 @@ function useSharedCountry(siteLang: string) {
   });
   const [country, setCountryState] = useState(() => {
     try {
-      const lang = localStorage.getItem("clearread-language") || "en";
+      const lang = initialSiteLanguage();
       const manual = localStorage.getItem("clearread-form-country-manual-lang");
       const saved = localStorage.getItem("clearread-form-country");
       if (manual === lang && saved && COUNTRY_CODES.includes(saved)) return saved;
@@ -780,11 +839,29 @@ function CountryPicker({ country, siteLang, onPick }: { country: string; siteLan
 
 function FormHelp() {
   const siteLang = useSiteLanguage();
-  const [formType, setFormType] = useState<"school" | "grant" | "absence">("school");
+  const [formType, setFormType] = useState<FormType>("school");
+  const [paste, setPaste] = useState("");
+  const [simple, setSimple] = useState("");
+  const [simpleStatus, setSimpleStatus] = useState("");
+  const [simpleLoading, setSimpleLoading] = useState(false);
   const { country, isManual: manual, pickCountry, followLanguageCountry } = useSharedCountry(siteLang);
   const countryLabel = countryLabelFor(country, siteLang);
   const guides = country === "IT" ? ITALY_GUIDES : genericGuides(country);
   const guide = guides[formType];
+  const simplify = async () => {
+    const clean = paste.trim();
+    if (!clean) { setSimpleStatus("Paste a sentence first."); return; }
+    setSimpleLoading(true); setSimpleStatus("Simplifying…"); setSimple("");
+    try {
+      const source = COUNTRY_SOURCE_LANG[country] || "en";
+      const out = source === siteLang ? clean : await freeTranslate(source, siteLang, clean.slice(0, 480));
+      if (!out) throw new Error("busy");
+      const dates = clean.match(/\b\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?\b/g);
+      setSimple(out + (dates ? `\n\nDate in the sentence: ${dates.join(", ")}` : ""));
+      setSimpleStatus("Check dates and numbers with the school office.");
+    } catch { setSimpleStatus("Translator is busy today. Try again later, or use the school words below."); }
+    finally { setSimpleLoading(false); }
+  };
   return (
     <SectionShell
       icon={<FileCheck2 size={28} aria-hidden="true" />}
@@ -859,6 +936,19 @@ function FormHelp() {
             <div className="mt-4">
               <CopyButton text={guide.sentence} label="Copy sentence" />
             </div>
+            {guide.phrases && guide.phrases.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-lg font-bold">More phrases to copy</h3>
+                <div className="mt-3 space-y-3">
+                  {guide.phrases.map((phrase) => (
+                    <div key={phrase} className="rounded-lg bg-secondary p-4">
+                      <p className="text-base leading-7" lang={guide.sentenceLang} data-no-translate>{phrase}</p>
+                      <div className="mt-2"><CopyButton text={phrase} label="Copy phrase" /></div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <ol className="mt-6 list-decimal space-y-2 pl-6 text-base leading-7">
               <li>Read the deadline first.</li>
               <li>Fill names and numbers slowly.</li>
@@ -868,6 +958,14 @@ function FormHelp() {
           </section>
         </div>
       </div>
+
+      <section className="mt-6 rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+        <h2 className="text-2xl font-bold">Paste a confusing form sentence</h2>
+        <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={3} placeholder="Paste one sentence from the form here…" className="mt-4 w-full rounded-lg border border-input bg-background p-4 text-lg leading-8" />
+        <button type="button" disabled={simpleLoading} onClick={simplify} className="mt-4 min-h-12 rounded-lg bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-50 help-primary-button">{simpleLoading ? "Simplifying…" : "Simplify / translate"}</button>
+        {simpleStatus && <p className="mt-3 text-base font-semibold" role="status">{simpleStatus}</p>}
+        {simple && (<div className="mt-4 rounded-lg bg-secondary p-4"><h3 className="text-lg font-bold">Simple meaning</h3><p className="mt-2 whitespace-pre-wrap text-lg leading-8" data-no-translate>{simple}</p><div className="mt-3"><CopyButton text={simple} label="Copy phrase" /></div></div>)}
+      </section>
     </SectionShell>
   );
 }
@@ -929,9 +1027,7 @@ const GLOSSARY_WORDS: Record<string, string[]> = {
 
 const RTL_LANGS = new Set(["ur", "ar", "fa", "he", "ps", "sd", "dv", "ug", "yi"]);
 function useSiteLanguage() {
-  const [siteLang, setSiteLang] = useState(() => {
-    try { return localStorage.getItem("clearread-language") || "en"; } catch { return "en"; }
-  });
+  const [siteLang, setSiteLang] = useState(initialSiteLanguage);
   useEffect(() => {
     const onChange = (event: Event) => setSiteLang((event as CustomEvent<string>).detail || "en");
     const onStorage = () => { try { setSiteLang(localStorage.getItem("clearread-language") || "en"); } catch { /* ignore */ } };
@@ -1187,51 +1283,62 @@ function LanguageHelp() {
 }
 
 function GradePlan() {
+  const [scale, setScale] = useState<10 | 100 | 4>(10);
   const [grades, setGrades] = useState("6, 7, 5, 8");
   const [target, setTarget] = useState("7");
   const [futureCount, setFutureCount] = useState("2");
-
+  const max = scale;
+  const example = scale === 10 ? "6, 7, 5, 8" : scale === 100 ? "60, 70, 55, 80" : "2.5, 3.0, 2.0, 3.5";
+  const switchScale = (next: 10 | 100 | 4) => {
+    if (next === scale) return;
+    const convert = (v: number) => Math.round((v / scale) * next * 100) / 100;
+    const values = (grades.match(/\d+(?:[.,]\d+)?/g) ?? []).map((v) => convert(Number(v.replace(",", "."))));
+    if (values.length) setGrades(values.join(", "));
+    const t = Number(target.replace(",", "."));
+    if (Number.isFinite(t) && t > 0) setTarget(String(convert(t)));
+    setScale(next);
+  };
   const result = useMemo(() => {
     const values = (grades.match(/\d+(?:[.,]\d+)?/g) ?? [])
       .map((value) => Number(value.replace(",", ".")))
-      .filter((value) => Number.isFinite(value) && value >= 0 && value <= 10);
+      .filter((value) => Number.isFinite(value) && value >= 0 && value <= max);
     const future = Math.max(1, Math.round(numberValue(futureCount)));
-    const targetValue = Math.min(10, numberValue(target));
+    const targetValue = Math.min(max, numberValue(target));
     const sum = values.reduce((total, value) => total + value, 0);
     const average = values.length ? sum / values.length : 0;
     const neededAverage = values.length
       ? (targetValue * (values.length + future) - sum) / future
       : targetValue;
     return { values, average, neededAverage, future, targetValue };
-  }, [futureCount, grades, target]);
-
+  }, [futureCount, grades, target, max]);
   const message =
     result.values.length === 0
-      ? "Write your grades first, for example: 6, 7, 5, 8."
+      ? `Write your grades first, for example: ${example}.`
       : result.neededAverage <= 0
         ? "You already reached the target average. Keep your grades steady."
-        : result.neededAverage > 10
-          ? `This target is not possible with only ${result.future} more grade(s), because you would need ${result.neededAverage.toFixed(2)} average and the maximum is 10. Add more future grades or choose a closer target.`
+        : result.neededAverage > max
+          ? `This target is not possible with only ${result.future} more grade(s), because you would need ${result.neededAverage.toFixed(2)} average and the maximum is ${max}. Add more future grades or choose a closer target.`
           : `You need about ${result.neededAverage.toFixed(2)} average in the next ${result.future} grade(s).`;
-
   return (
     <SectionShell
       icon={<GraduationCap size={28} aria-hidden="true" />}
       title="Grade Plan"
-      intro="Use school grades from 0 to 10. See your average now and what grade you need next."
+      intro="Use your school grades. Pick your scale: 0–10, 0–100%, or 4.0 GPA. See your average now and what grade you need next."
     >
+      <div className="mb-6 flex flex-wrap items-center gap-3" role="group" aria-label="Grading scale">
+        <span className="text-base font-bold">Grading scale</span>
+        {([10, 100, 4] as const).map((value) => (
+          <button key={value} type="button" aria-pressed={scale === value} onClick={() => switchScale(value)}
+            className={`min-h-11 rounded-full border px-5 text-base font-bold ${scale === value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>
+            {value === 10 ? "0–10" : value === 100 ? "0–100%" : "4.0 GPA"}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
-          <label className="block text-base font-semibold" htmlFor="grades">
-            Your grades
-          </label>
-          <input
-            id="grades"
-            value={grades}
-            onChange={(event) => setGrades(event.target.value)}
-            placeholder="6, 7, 5, 8"
-            className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg"
-          />
+          <label className="block text-base font-semibold" htmlFor="grades">Your grades</label>
+          <input id="grades" value={grades} onChange={(event) => setGrades(event.target.value)} placeholder={example}
+            className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg" />
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Field label="Target average" value={target} onChange={setTarget} min="0" step="0.1" />
             <Field label="Future grades count" value={futureCount} onChange={setFutureCount} min="1" step="1" />
@@ -1240,10 +1347,8 @@ function GradePlan() {
         <section className="rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card" aria-live="polite">
           <h2 className="text-2xl font-bold">Your plan</h2>
           <p className="mt-5 text-lg leading-8">
-            Grades counted: <strong>{result.values.length}</strong>
-            <br />
-            Average now: <strong>{result.values.length ? result.average.toFixed(2) : "—"}</strong>
-            <br />
+            Grades counted: <strong>{result.values.length}</strong><br />
+            Average now: <strong>{result.values.length ? result.average.toFixed(2) : "—"}</strong><br />
             Target: <strong>{result.targetValue.toFixed(2)}</strong>
           </p>
           <p className="mt-5 text-xl font-bold leading-9">{message}</p>
@@ -1260,15 +1365,21 @@ function GradePlan() {
 function LocalHelp() {
   const [city, setCity] = useState("");
   const [need, setNeed] = useState("free school books");
-  const query = `${need} ${city}`.trim();
-  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
-  const questions = [
-    "Buongiorno, ci sono libri gratuiti o usati per studenti?",
-    "Buongiorno, dove posso studiare gratis dopo la scuola?",
-    "Buongiorno, ci sono aiuti per mensa, trasporto o materiale scolastico?",
-    "Buongiorno, quali documenti servono e qual è la scadenza?",
+  const place = city.trim() || "your city";
+  const q = (extra: string) => `https://www.google.com/search?q=${encodeURIComponent(`${need} ${place} ${extra}`)}`;
+  const officialLinks: Array<[string, string]> = [
+    ["Official city / municipality", q("official municipality comune city government site:.gov OR site:.it OR official")],
+    ["Public library system", q("public library official")],
+    ["School / school district", q("school district official student help")],
+    ["Government student help", q("government student benefits official site:.gov")],
   ];
-
+  const email = `Hello,\n\nI am a student in ${place}. I need help with: ${need}.\nCan you please tell me if there is free help for students, which documents I need, and the deadline?\n\nThank you very much.\n[Your name] [Your school]`;
+  const questions = [
+    "Hello, are there free or used books for students?",
+    "Hello, where can I study for free after school?",
+    "Hello, is there help for school meals, transport or school materials?",
+    "Hello, which documents do I need and what is the deadline?",
+  ];
   return (
     <SectionShell
       icon={<MapPin size={28} aria-hidden="true" />}
@@ -1280,63 +1391,60 @@ function LocalHelp() {
           <h2 className="text-2xl font-bold">Search near you</h2>
           <label className="mt-5 block text-base font-semibold">
             What do you need?
-            <select
-              value={need}
-              onChange={(event) => setNeed(event.target.value)}
-              className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg"
-            >
+            <select value={need} onChange={(event) => setNeed(event.target.value)}
+              className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg">
               <option value="free school books">Free school books</option>
               <option value="free study place library">Free study place / library</option>
               <option value="school meals help">School meals help</option>
               <option value="student transport discount">Transport discount</option>
-              <option value="scholarship student help Comune">Scholarship / Comune help</option>
+              <option value="scholarship student help">Scholarship / Comune help</option>
             </select>
           </label>
           <label className="mt-5 block text-base font-semibold">
             City or school area
-            <input
-              value={city}
-              onChange={(event) => setCity(event.target.value)}
-              placeholder="Example: Varese"
-              className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg"
-            />
+            <input value={city} onChange={(event) => setCity(event.target.value)}
+              placeholder="Example: Boston / Toronto / Milan"
+              className="mt-2 min-h-12 w-full rounded-lg border border-input bg-background px-3 text-lg" />
           </label>
-          <a
-            href={searchUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-primary px-6 text-base font-bold text-primary-foreground help-primary-button"
-          >
-            Search real local help
-          </a>
+          <h3 className="mt-6 text-lg font-bold">Official search links</h3>
+          <p className="mt-2 text-base leading-7 text-muted-foreground">
+            Safe and verified, no fake listings: these searches look only for official city, library, school and government pages. Always check the official page before you go or pay.
+          </p>
+          <div className="mt-4 grid gap-3">
+            {officialLinks.map(([label, href]) => (
+              <a key={label} href={href} target="_blank" rel="noreferrer"
+                className="inline-flex min-h-12 items-center rounded-lg border border-primary px-5 text-base font-bold text-primary hover:bg-accent">
+                {label} →
+              </a>
+            ))}
+          </div>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
             Check the official school, library or Comune page before you go. Do not pay a random
             website for “free” help.
           </p>
         </section>
-
         <div className="space-y-6">
-          <CheckList
-            title="Places to ask"
-            items={[
-              "School office (segreteria)",
-              "School library and public library",
-              "Comune social services / education office",
-              "Teacher or school counsellor",
-              "Local charity or community centre",
-            ]}
-          />
+          <CheckList title="Places to ask" items={[
+            "School office (segreteria)",
+            "School library and public library",
+            "Comune social services / education office",
+            "Teacher or school counsellor",
+            "Local charity or community centre",
+          ]} />
+          <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+            <h2 className="text-2xl font-bold">Email template to copy</h2>
+            <p className="mt-4 whitespace-pre-wrap rounded-lg bg-secondary p-4 text-base leading-7" data-no-translate>{email}</p>
+            <div className="mt-3"><CopyButton text={email} label="Copy email" /></div>
+          </section>
           <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
             <h2 className="flex items-center gap-2 text-2xl font-bold">
-              <BookOpenText aria-hidden="true" /> Italian questions to copy
+              <BookOpenText aria-hidden="true" /> Questions to copy
             </h2>
             <div className="mt-5 space-y-4">
               {questions.map((question) => (
                 <div key={question} className="rounded-lg bg-secondary p-4">
-                  <p className="text-base leading-7" lang="it" data-no-translate>{question}</p>
-                  <div className="mt-3">
-                    <CopyButton text={question} label="Copy question" />
-                  </div>
+                  <p className="text-base leading-7">{question}</p>
+                  <div className="mt-3"><CopyButton text={question} label="Copy question" /></div>
                 </div>
               ))}
             </div>

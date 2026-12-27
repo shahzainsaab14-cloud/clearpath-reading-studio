@@ -747,7 +747,7 @@ export function ClearReadWorkspace() {
             <div className="min-w-0">
               <div className="truncate text-[17px] font-bold tracking-[-0.035em]">ClearStudent</div>
               <div className="hidden text-[9px] font-semibold uppercase tracking-[0.15em] text-muted-foreground sm:block">
-                Reading workspace
+                Student help
               </div>
             </div>
           </div>
@@ -770,6 +770,7 @@ export function ClearReadWorkspace() {
         </div>
       </header>
 
+      {studentSection === "home" && (
       <section className="clearread-hero print:hidden" aria-label="What ClearStudent does">
         <div className="clearread-hero-inner">
           <div className="clearread-hero-copy">
@@ -816,13 +817,16 @@ export function ClearReadWorkspace() {
           </div>
         </div>
       </section>
+      )}
 
+      {studentSection !== "home" && (
       <nav
         id="student-sections"
         className="student-topbar print:hidden"
         aria-label="ClearStudent student sections"
       >
         <div className="student-topbar-inner">
+          <button type="button" className="student-topbar-button" onClick={() => { stopSpeech(); setStudentSection("home"); setControlsOpen(false); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }}>Home</button>
           {STUDENT_SECTIONS.map((section) => (
             <button
               key={section.id}
@@ -841,6 +845,7 @@ export function ClearReadWorkspace() {
           ))}
         </div>
       </nav>
+      )}
 
       {studentSection === "home" ? (
         <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearStudent can do">
