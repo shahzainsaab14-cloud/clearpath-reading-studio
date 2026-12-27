@@ -44,7 +44,7 @@ import {
   type FontChoice,
   type ReadingDocument,
 } from "@/lib/reading";
-import { chunkSpeechText, detectSpeechLanguage, pickBrowserVoice } from "@/lib/speech";
+import { chunkSpeechText, detectSpeechLanguage, onlineTtsUrl, pickBrowserVoice } from "@/lib/speech";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   STUDENT_SECTIONS,
@@ -62,9 +62,10 @@ const FONT_FAMILIES: Record<FontChoice, string> = {
 
 type SourceTab = "samples" | "paste" | "pdf";
 type SpeechStatus = "idle" | "playing" | "paused";
-type SpeechEngine = "neural" | "browser";
-/** fast = instant browser voice, every language. quality = optional Kokoro
- * (English only, downloads once); browser voice covers until it is ready. */
+type SpeechEngine = "neural" | "browser" | "online";
+/** fast = instant online voice (Google TTS MP3, every language; browser
+ * voice fallback). quality = optional Kokoro (English only, downloads
+ * once); fast voice covers until it is ready. */
 type VoiceMode = "fast" | "quality";
 const VOICE_MODE_KEY = "clearstudent-voice-mode";
 const NEURAL_VOICE_KEY = "clearstudent-neural-voice";
@@ -579,6 +580,66 @@ export function ClearReadWorkspace() {
     [releaseAudio, sentences],
   );
 
+
+  // Fast voice primary: online Google TTS MP3 via <audio>. Cloud/headless
+  // browsers often have no speechSynthesis voices at all (live-test
+  // failure), but an audio element always plays. No CORS needed for
+  // playback; referrerPolicy no-referrer because the endpoint 404s when
+  // the page URL is sent as Referer (tested 2026-12-27). On any error,
+  // fall back to the browser voice for this sentence.
+  const startOnlineSpeech = useCallback(
+    (index: number, session: number, message = "Fast voice · online") => {
+      if (session !== speechSessionRef.current) return;
+      const sentence = sentences[index];
+      if (!sentence) {
+        setSpeechStatus("idle");
+        setSpeechMessage("");
+        return;
+      }
+      speechEngineRef.current = "online";
+      releaseAudio();
+      const language = detectSpeechLanguage(sentence.text, readStudentProfile().language);
+      const chunks = chunkSpeechText(sentence.text, 120, 180);
+      const playChunk = (chunkIndex: number) => {
+        if (session !== speechSessionRef.current) return;
+        const chunk = chunks[chunkIndex];
+        if (chunk === undefined) {
+          const nextIndex = index + 1;
+          if (nextIndex < sentences.length) {
+            setCurrentSentence(nextIndex);
+            void startSpeechRef.current(nextIndex, session);
+          } else {
+            setSpeechStatus("idle");
+            setSpeechMessage("");
+          }
+          return;
+        }
+        const audio = new Audio(onlineTtsUrl(chunk, language));
+        audio.preload = "auto";
+        audio.referrerPolicy = "no-referrer";
+        audio.playbackRate = rateRef.current;
+        audioRef.current = audio;
+        let fellBack = false;
+        const fallback = () => {
+          if (fellBack || session !== speechSessionRef.current || audioRef.current !== audio) return;
+          fellBack = true;
+          releaseAudio();
+          startBrowserSpeech(index, session, "Browser voice · local");
+        };
+        audio.onended = () => {
+          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
+          playChunk(chunkIndex + 1);
+        };
+        audio.onerror = fallback;
+        setSpeechStatus("playing");
+        setSpeechMessage(message);
+        void audio.play().catch(fallback);
+      };
+      playChunk(0);
+    },
+    [releaseAudio, sentences, startBrowserSpeech],
+  );
+
   // Only called with audio that is already generated, so quality mode
   // never makes the user wait in silence.
   const startNeuralSpeech = useCallback(
@@ -660,7 +721,7 @@ export function ClearReadWorkspace() {
         // Not ready yet: speak NOW with the fast voice. Quality takes over
         // at a later sentence once its audio exists. No waiting, ever.
         const percent = neuralDownloadPercentRef.current;
-        startBrowserSpeech(
+        startOnlineSpeech(
           index,
           session,
           neuralModelReadyRef.current
@@ -669,9 +730,9 @@ export function ClearReadWorkspace() {
         );
         return;
       }
-      startBrowserSpeech(index, session);
+      startOnlineSpeech(index, session);
     },
-    [prefetchNeural, startBrowserSpeech, startNeuralSpeech],
+    [prefetchNeural, startNeuralSpeech, startOnlineSpeech],
   );
 
   useEffect(() => {
@@ -691,7 +752,7 @@ export function ClearReadWorkspace() {
   const handlePlayPause = () => {
     if (!speechSupported || !sentences.length) return;
     if (speechStatus === "playing") {
-      if (speechEngineRef.current === "neural") audioRef.current?.pause();
+      if (speechEngineRef.current !== "browser") audioRef.current?.pause();
       else window.speechSynthesis.pause();
       setSpeechStatus("paused");
       return;
@@ -710,7 +771,7 @@ export function ClearReadWorkspace() {
       }).catch(() => {
         if (audioRef.current !== audio) return;
         releaseAudio();
-        startBrowserSpeech(currentSentence, speechSessionRef.current);
+        startOnlineSpeech(currentSentence, speechSessionRef.current);
       });
       return;
     }
@@ -740,7 +801,7 @@ export function ClearReadWorkspace() {
     rateRef.current = nextRate;
     setRate(nextRate);
     if (speechStatus === "idle") return;
-    if (speechEngineRef.current === "neural") {
+    if (speechEngineRef.current !== "browser") {
       if (audioRef.current) audioRef.current.playbackRate = nextRate;
       return;
     }
@@ -1366,7 +1427,7 @@ export function ClearReadWorkspace() {
             <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
               {voiceMode === "quality"
                 ? "Play starts fast right away. The quality voice joins when it is ready."
-                : "Starts right away, in the language of your document. Nothing to download."}
+                : "Starts right away, in the language of your document. Nothing to download. Fast voice is online: the sentence being read is sent to Google. If it fails, the local browser voice is used."}
             </p>
             <div className="speed-options" aria-label="Read aloud speed">
               {[0.75, 1, 1.25, 1.5].map((speed) => (

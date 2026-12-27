@@ -132,3 +132,36 @@ export function detectSpeechLanguage(text: string, fallback = "en"): string {
   }
   return fallbackBase;
 }
+
+/**
+ * Online fast voice: Google Translate TTS, free, no key, real MP3 audio.
+ * Tested 2026-12-27: HTTP 200 audio/mpeg for en/it/ur/es/fr/de/pt/ar/hi/
+ * pa/uk/zh-CN. It sends no CORS header, but an <audio> element does not
+ * need CORS to play. It DOES 404 when the page URL is sent as Referer,
+ * so the audio element must use referrerPolicy="no-referrer".
+ * Unofficial endpoint: if it ever fails, caller falls back to the
+ * browser voice. Text is sent to Google, so the UI must say so.
+ */
+const ONLINE_TTS_LANGUAGES: Record<string, string> = {
+  zh: "zh-CN",
+  "zh-cn": "zh-CN",
+  "zh-tw": "zh-TW",
+  pa: "pa",
+  ur: "ur",
+  uk: "uk",
+};
+
+export function onlineTtsLanguage(language: string): string {
+  const normalized = normalizeLang(language);
+  return ONLINE_TTS_LANGUAGES[normalized] ?? baseLang(normalized) ?? "en";
+}
+
+export function onlineTtsUrl(text: string, language: string): string {
+  const params = new URLSearchParams({
+    ie: "UTF-8",
+    client: "tw-ob",
+    tl: onlineTtsLanguage(language),
+    q: text.slice(0, 200),
+  });
+  return `https://translate.google.com/translate_tts?${params.toString()}`;
+}

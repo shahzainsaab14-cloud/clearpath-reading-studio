@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkSpeechText, pickBrowserVoice } from "@/lib/speech";
+import { chunkSpeechText, detectSpeechLanguage, onlineTtsLanguage, onlineTtsUrl, pickBrowserVoice } from "@/lib/speech";
 
 const voice = (name: string, lang = "en-US", isDefault = false) => ({
   name,
@@ -62,5 +62,16 @@ describe("robust fast voice start", () => {
     for (const chunk of chunks.slice(1)) expect(chunk.length).toBeLessThanOrEqual(160);
     expect(chunks.join(" ")).toContain("assigned rooms");
     expect(chunkSpeechText("Short one.")).toEqual(["Short one."]);
+  });
+});
+
+describe("online fast voice", () => {
+  it("builds a Google TTS mp3 url with mapped language", () => {
+    expect(onlineTtsLanguage("zh")).toBe("zh-CN");
+    expect(onlineTtsLanguage("it-IT")).toBe("it");
+    const url = onlineTtsUrl("Ciao studente", "it");
+    expect(url).toContain("translate.google.com/translate_tts");
+    expect(url).toContain("tl=it");
+    expect(url).toContain("q=Ciao+studente");
   });
 });
