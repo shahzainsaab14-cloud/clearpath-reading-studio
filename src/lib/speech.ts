@@ -134,38 +134,29 @@ export function detectSpeechLanguage(text: string, fallback = "en"): string {
 }
 
 /**
- * Online fast voice: Google Translate TTS, free, no key, real MP3 audio.
- * Tested 2026-12-27: HTTP 200 audio/mpeg for en/it/ur/es/fr/de/pt/ar/hi/
- * pa/uk/zh-CN. It sends no CORS header, but an <audio> element does not
- * need CORS to play. It DOES 404 when the page URL is sent as Referer,
- * so the audio element must use referrerPolicy="no-referrer".
- * Unofficial endpoint: if it ever fails, caller falls back to the
- * browser voice. Text is sent to Google, so the UI must say so.
+ * Piper local voice: runs fully on the device (WASM). The voice model is
+ * downloaded once and cached by the browser (OPFS); the text being read is
+ * never sent anywhere. Voice ids verified 2026-12-27 against the embedded
+ * voice map of @mintplex-labs/piper-tts-web@1.0.5 (its predict() only
+ * accepts ids in that map) and the diffusionstudio/piper-voices catalog.
+ * Smallest/fastest tier per language: x_low models are ~21-28 MB,
+ * low/medium ~63 MB. There is NO Piper voice for Urdu, Punjabi or Hindi
+ * in that map, so those languages honestly use the browser voice.
  */
-const ONLINE_TTS_LANGUAGES: Record<string, string> = {
-  zh: "zh-CN",
-  "zh-cn": "zh-CN",
-  "zh-tw": "zh-TW",
-  pa: "pa",
-  ur: "ur",
-  uk: "uk",
+export const PIPER_VOICES: Record<string, string> = {
+  en: "en_US-amy-low",
+  it: "it_IT-riccardo-x_low",
+  es: "es_ES-carlfm-x_low",
+  fr: "fr_FR-gilles-low",
+  de: "de_DE-eva_k-x_low",
+  pt: "pt_BR-faber-medium",
+  ar: "ar_JO-kareem-low",
+  uk: "uk_UA-lada-x_low",
+  zh: "zh_CN-huayan-x_low",
 };
 
-export function onlineTtsLanguage(language: string): string {
-  const normalized = normalizeLang(language);
-  return ONLINE_TTS_LANGUAGES[normalized] ?? baseLang(normalized) ?? "en";
-}
-
-export function onlineTtsUrl(
-  text: string,
-  language: string,
-  host: "translate.google.com" | "translate.googleapis.com" = "translate.google.com",
-): string {
-  const params = new URLSearchParams({
-    ie: "UTF-8",
-    client: "tw-ob",
-    tl: onlineTtsLanguage(language),
-    q: text.slice(0, 200),
-  });
-  return `https://${host}/translate_tts?${params.toString()}`;
+/** Piper voice id for a language, or null when Piper has no voice for it
+ *  (ur/pa/hi and anything else) and the browser voice must be used. */
+export function piperVoiceForLanguage(language: string): string | null {
+  return PIPER_VOICES[baseLang(language)] ?? null;
 }

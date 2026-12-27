@@ -44,7 +44,7 @@ import {
   type FontChoice,
   type ReadingDocument,
 } from "@/lib/reading";
-import { chunkSpeechText, detectSpeechLanguage, onlineTtsUrl, pickBrowserVoice } from "@/lib/speech";
+import { chunkSpeechText, detectSpeechLanguage, piperVoiceForLanguage, pickBrowserVoice } from "@/lib/speech";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   STUDENT_SECTIONS,
@@ -62,26 +62,25 @@ const FONT_FAMILIES: Record<FontChoice, string> = {
 
 type SourceTab = "samples" | "paste" | "pdf";
 type SpeechStatus = "idle" | "playing" | "paused";
-type SpeechEngine = "neural" | "browser" | "online";
-/** fast = instant online voice (Google TTS MP3, every language; browser
- * voice fallback). quality = optional Kokoro (English only, downloads
- * once); fast voice covers until it is ready. */
-type VoiceMode = "fast" | "quality";
+type SpeechEngine = "piper" | "browser";
+/** piper = local Piper voice (WASM, model downloads once and is cached on
+ * the device; text never leaves it). browser = the browser's own voice,
+ * also the honest fallback for languages Piper has no voice for
+ * (Urdu, Punjabi, Hindi) and whenever Piper fails. */
+type VoiceMode = "piper" | "browser";
 const VOICE_MODE_KEY = "clearstudent-voice-mode";
-const NEURAL_VOICE_KEY = "clearstudent-neural-voice";
-type NeuralVoice = "am_michael" | "af_bella" | "bf_emma";
-type NeuralModel = {
-  generate: (
-    text: string,
-    options: { voice: NeuralVoice },
-  ) => Promise<{ toBlob: () => Blob }>;
+type PiperProgress = { url: string; total: number; loaded: number };
+type PiperModule = {
+  predict: (
+    input: { text: string; voiceId: string },
+    onProgress?: (progress: PiperProgress) => void,
+  ) => Promise<Blob>;
+  download: (
+    voiceId: string,
+    onProgress?: (progress: PiperProgress) => void,
+  ) => Promise<void>;
+  stored: () => Promise<string[]>;
 };
-
-const NEURAL_VOICES: Array<{ id: NeuralVoice; label: string }> = [
-  { id: "am_michael", label: "US Clear" },
-  { id: "af_bella", label: "US Warm" },
-  { id: "bf_emma", label: "UK Clear" },
-];
 
 type RangeControlProps = {
   label: string;
@@ -187,19 +186,13 @@ export function ClearReadWorkspace() {
   const [focusY, setFocusY] = useState(150);
   const [rate, setRate] = useState(1);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>(() => {
-    try { return localStorage.getItem(VOICE_MODE_KEY) === "quality" ? "quality" : "fast"; }
-    catch { return "fast"; }
-  });
-  const [neuralVoice, setNeuralVoice] = useState<NeuralVoice>(() => {
-    try {
-      const saved = localStorage.getItem(NEURAL_VOICE_KEY);
-      return saved === "af_bella" || saved === "bf_emma" ? saved : "am_michael";
-    } catch { return "am_michael"; }
+    // Old saved modes ("fast"/"quality") both become Piper: it replaces them.
+    try { return localStorage.getItem(VOICE_MODE_KEY) === "browser" ? "browser" : "piper"; }
+    catch { return "piper"; }
   });
   const [speechStatus, setSpeechStatus] = useState<SpeechStatus>("idle");
   const [speechSupported, setSpeechSupported] = useState(false);
   const [speechMessage, setSpeechMessage] = useState("");
-  const [neuralDownloadPercent, setNeuralDownloadPercent] = useState<number | null>(null);
   const [currentSentence, setCurrentSentence] = useState(0);
   const [keyDetailsOpen, setKeyDetailsOpen] = useState(false);
   const [keySelection, setKeySelection] = useState<{ documentText: string; index: number } | null>(null);
@@ -215,16 +208,20 @@ export function ClearReadWorkspace() {
   const rateRef = useRef(rate);
   const speechEngineRef = useRef<SpeechEngine>("browser");
   const voiceModeRef = useRef<VoiceMode>(voiceMode);
-  const neuralVoiceRef = useRef<NeuralVoice>(neuralVoice);
-  const neuralModelReadyRef = useRef(false);
-  const neuralDownloadPercentRef = useRef<number | null>(null);
-  const neuralFailedRef = useRef(false);
+  const speechStatusRef = useRef<SpeechStatus>("idle");
+  const piperFailedRef = useRef(false);
+  // piper-tts-web keeps ONE session per page load: the first voice used
+  // for predict() is the voice that stays loaded. A later sentence in a
+  // different Piper language would be read with the wrong voice, so those
+  // sentences use the browser voice until the page is reloaded.
+  const piperLoadedVoiceRef = useRef<string | null>(null);
+  const piperDownloadedRef = useRef<Set<string>>(new Set());
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const speechWatchdogRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
-  const neuralModelRef = useRef<Promise<NeuralModel> | null>(null);
-  const audioCacheRef = useRef<Map<number, { promise: Promise<Blob>; blob: Blob | null }>>(new Map());
+  const piperModuleRef = useRef<Promise<PiperModule> | null>(null);
+  const audioCacheRef = useRef<Map<number, { promise: Promise<Blob[]>; blobs: Blob[] | null }>>(new Map());
   const startSpeechRef = useRef<(index: number, session: number) => Promise<void>>(async () => {});
 
   const readability = useMemo(() => getReadability(documentData.text), [documentData.text]);
@@ -296,118 +293,82 @@ export function ClearReadWorkspace() {
     });
   }, [currentSentence, speechStatus]);
 
-  const getNeuralModel = useCallback(async () => {
-    let request = neuralModelRef.current;
+  useEffect(() => {
+    speechStatusRef.current = speechStatus;
+  }, [speechStatus]);
+
+  const getPiperModule = useCallback(async () => {
+    let request = piperModuleRef.current;
     if (!request) {
       request = (async () => {
-        // Ask the browser to keep the downloaded model cached between visits.
+        // Ask the browser to keep the downloaded voice cached between visits.
         void navigator.storage?.persist?.().catch(() => undefined);
-        const onDownloadProgress = (info: {
-          status?: string;
-          file?: string;
-          progress?: number;
-          loaded?: number;
-          total?: number;
-        }) => {
-          if (info.status !== "progress") return;
-          // Only track the model file itself; small config files would make
-          // the percentage jump around.
-          if (info.file && !info.file.endsWith(".onnx")) return;
-          const raw =
-            typeof info.progress === "number"
-              ? info.progress
-              : typeof info.loaded === "number" && typeof info.total === "number" && info.total > 0
-                ? (info.loaded / info.total) * 100
-                : null;
-          if (raw === null || !Number.isFinite(raw)) return;
-          const percent = Math.min(99, Math.max(0, Math.round(raw)));
-          if (percent === neuralDownloadPercentRef.current) return;
-          neuralDownloadPercentRef.current = percent;
-          setNeuralDownloadPercent(percent);
-        };
-        // Load from CDN: bundling kokoro-js breaks its embedded espeak-ng language
-        // data ("Invalid language identifier: en-us") in production builds.
-        const { KokoroTTS } = await import(
-          /* @vite-ignore */ "https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm"
-        );
-        const gpuAdapter =
-          "gpu" in navigator
-            ? await (navigator as Navigator & { gpu: { requestAdapter: () => Promise<unknown> } }).gpu
-                .requestAdapter()
-                .catch(() => null)
-            : null;
-        if (gpuAdapter) {
-          try {
-            return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
-              dtype: "q4f16" as const,
-              device: "webgpu" as const,
-              progress_callback: onDownloadProgress,
-            })) as unknown as NeuralModel;
-          } catch {
-            // Some browsers expose WebGPU but cannot run the model; fall through to WASM.
-          }
-        }
-        return (await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
-          // q8 WASM model is ~92 MB vs ~305 MB for q4, so first download is
-          // much faster on browsers without WebGPU. WebGPU stays q4f16.
-          dtype: "q8" as const,
-          device: "wasm" as const,
-          progress_callback: onDownloadProgress,
-        })) as unknown as NeuralModel;
+        // Load from CDN, not bundled: the package pulls its
+        // ONNX/phonemize WASM from CDNs itself and caches the voice model
+        // in OPFS after the first download. Text is never sent anywhere.
+        return (await import(
+          /* @vite-ignore */ "https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm"
+        )) as unknown as PiperModule;
       })();
-      neuralModelRef.current = request;
+      piperModuleRef.current = request;
     }
     try {
-      const model = await request;
-      neuralModelReadyRef.current = true;
-      neuralDownloadPercentRef.current = null;
-      setNeuralDownloadPercent(null);
-      return model;
+      return await request;
     } catch (error) {
-      if (neuralModelRef.current === request) {
-        neuralModelRef.current = null;
-        neuralModelReadyRef.current = false;
-        neuralDownloadPercentRef.current = null;
-        setNeuralDownloadPercent(null);
-      }
+      if (piperModuleRef.current === request) piperModuleRef.current = null;
       throw error;
     }
   }, []);
 
-  useEffect(() => {
-    if (neuralDownloadPercent === null || neuralModelReadyRef.current) return;
-    if (voiceModeRef.current !== "quality") return;
-    setSpeechMessage(
-      speechStatus === "playing" || speechStatus === "paused"
-        ? `Fast voice now · quality voice downloading ${neuralDownloadPercent}%`
-        : `Quality voice downloading ${neuralDownloadPercent}% · Play still starts fast`,
-    );
-  }, [neuralDownloadPercent, speechStatus]);
+  const reportPiperDownload = useCallback((progress: PiperProgress) => {
+    if (!progress.url.endsWith(".onnx") || progress.total <= 0) return;
+    const percent = Math.min(99, Math.max(0, Math.round((progress.loaded / progress.total) * 100)));
+    setSpeechMessage(`Downloading voice model… ${percent}% (first time only, please wait)`);
+  }, []);
 
-  // Kokoro is 90MB+: never download it unasked. Only the user's explicit
-  // "quality" choice starts it, and Play never waits for it (see startSpeech).
-  useEffect(() => {
-    if (voiceMode !== "quality" || neuralFailedRef.current) return;
-    void getNeuralModel().catch(() => {
-      neuralFailedRef.current = true;
-    });
-  }, [getNeuralModel, voiceMode]);
+  // Download the voice model once (OPFS-cached after that) with progress.
+  const ensurePiperVoice = useCallback(
+    async (voiceId: string) => {
+      if (piperDownloadedRef.current.has(voiceId)) return;
+      const piper = await getPiperModule();
+      const stored = await piper.stored().catch(() => [] as string[]);
+      if (!stored.includes(voiceId)) {
+        setSpeechMessage("Downloading voice model… 0% (first time only, please wait)");
+        await piper.download(voiceId, reportPiperDownload);
+      }
+      piperDownloadedRef.current.add(voiceId);
+    },
+    [getPiperModule, reportPiperDownload],
+  );
 
-  const prepareNeuralAudio = useCallback(
+  // Generate one sentence's audio locally. Short first chunk so the first
+  // sound comes sooner; blobs are cached per session so replay/rate
+  // changes and prefetching the next sentence are instant.
+  const preparePiperAudio = useCallback(
     async (index: number) => {
       const sentence = sentences[index];
       if (!sentence) throw new Error("Sentence unavailable");
       let entry = audioCacheRef.current.get(index);
       if (!entry) {
-        const promise = getNeuralModel()
-          .then((model) => model.generate(sentence.text, { voice: neuralVoiceRef.current }))
-          .then((audio) => audio.toBlob())
-          .then((blob) => {
-            const current = audioCacheRef.current.get(index);
-            if (current) current.blob = blob;
-            return blob;
-          });
-        entry = { promise, blob: null };
+        const language = detectSpeechLanguage(sentence.text, readStudentProfile().language);
+        const voiceId = piperVoiceForLanguage(language);
+        if (!voiceId) throw new Error("No Piper voice for this language");
+        const chunks = chunkSpeechText(sentence.text, 90, 220);
+        const promise = (async () => {
+          await ensurePiperVoice(voiceId);
+          const piper = await getPiperModule();
+          if (!piperLoadedVoiceRef.current) piperLoadedVoiceRef.current = voiceId;
+          const blobs: Blob[] = [];
+          for (const chunk of chunks) {
+            blobs.push(await piper.predict({ text: chunk, voiceId }, reportPiperDownload));
+          }
+          return blobs;
+        })().then((blobs) => {
+          const current = audioCacheRef.current.get(index);
+          if (current) current.blobs = blobs;
+          return blobs;
+        });
+        entry = { promise, blobs: null };
         audioCacheRef.current.set(index, entry);
       }
       try {
@@ -417,8 +378,31 @@ export function ClearReadWorkspace() {
         throw error;
       }
     },
-    [getNeuralModel, sentences],
+    [ensurePiperVoice, getPiperModule, reportPiperDownload, sentences],
   );
+
+  // Opening Read starts the one-time voice download in the background so
+  // Play does not have to wait for all of it. Download only: the loaded
+  // Piper voice is not locked in until the first Play.
+  useEffect(() => {
+    if (studentSection !== "read" || voiceMode !== "piper" || piperFailedRef.current) return;
+    const first = sentences[0];
+    if (!first) return;
+    const voiceId = piperVoiceForLanguage(
+      detectSpeechLanguage(first.text, readStudentProfile().language),
+    );
+    if (!voiceId || piperDownloadedRef.current.has(voiceId)) return;
+    void ensurePiperVoice(voiceId)
+      .then(() => {
+        if (speechStatusRef.current === "idle") {
+          setSpeechMessage("Piper voice ready · local");
+        }
+      })
+      .catch(() => {
+        // Play will retry once and fall back to the browser voice if needed.
+        if (speechStatusRef.current === "idle") setSpeechMessage("");
+      });
+  }, [ensurePiperVoice, sentences, studentSection, voiceMode]);
 
   const stopSpeech = useCallback(
     (reset = true) => {
@@ -451,7 +435,7 @@ export function ClearReadWorkspace() {
   };
 
   const startBrowserSpeech = useCallback(
-    (index: number, session: number, message = "Fast voice") => {
+    (index: number, session: number, message = "Browser voice · local") => {
       if (session !== speechSessionRef.current) return;
       const sentence = sentences[index];
       if (!sentence) {
@@ -582,29 +566,14 @@ export function ClearReadWorkspace() {
   );
 
 
-  // Fast voice primary: online Google TTS MP3 via <audio>. Cloud/headless
-  // browsers often have no speechSynthesis voices at all (live-test
-  // failure), but an audio element always plays. No CORS needed for
-  // playback; referrerPolicy no-referrer because the endpoint 404s when
-  // the page URL is sent as Referer (tested 2026-12-27). On any error,
-  // fall back to the browser voice for this sentence.
-  const startOnlineSpeech = useCallback(
-    (index: number, session: number, message = "Fast voice · online") => {
-      if (session !== speechSessionRef.current) return;
-      const sentence = sentences[index];
-      if (!sentence) {
-        setSpeechStatus("idle");
-        setSpeechMessage("");
-        return;
-      }
-      speechEngineRef.current = "online";
-      releaseAudio();
-      const language = detectSpeechLanguage(sentence.text, readStudentProfile().language);
-      const chunks = chunkSpeechText(sentence.text, 120, 180);
-      const playChunk = (chunkIndex: number, attempt = 0) => {
+  // Play already-generated Piper audio (one WAV blob per chunk) through
+  // an audio element: pause/resume/stop/rate all work on it directly.
+  const playPiperBlobs = useCallback(
+    (index: number, session: number, blobs: Blob[]) => {
+      const playChunk = (chunkIndex: number) => {
         if (session !== speechSessionRef.current) return;
-        const chunk = chunks[chunkIndex];
-        if (chunk === undefined) {
+        const blob = blobs[chunkIndex];
+        if (!blob) {
           const nextIndex = index + 1;
           if (nextIndex < sentences.length) {
             setCurrentSentence(nextIndex);
@@ -615,160 +584,105 @@ export function ClearReadWorkspace() {
           }
           return;
         }
-        // CRITICAL ORDER: `new Audio(url)` starts loading immediately,
-        // before any later property assignment runs, so setting
-        // referrerPolicy afterwards is too late — the request goes out
-        // with the page as Referer and Google 404s it (live failure:
-        // online error -> browser fallback -> "voice didn't start").
-        // Create the element empty, set the policy, THEN set src.
-        const audio = new Audio();
-        audio.referrerPolicy = "no-referrer";
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
         audio.preload = "auto";
         audio.playbackRate = rateRef.current;
+        speechEngineRef.current = "piper";
         audioRef.current = audio;
-        let settled = false;
-        let watchdog: number | null = null;
-        const clearWatchdog = () => {
-          if (watchdog !== null) window.clearTimeout(watchdog);
-          watchdog = null;
-        };
-        const fallback = () => {
-          if (settled || session !== speechSessionRef.current || audioRef.current !== audio) return;
-          settled = true;
-          clearWatchdog();
-          releaseAudio();
-          if (attempt < 1) {
-            // One online retry on the alternate Google host before
-            // dropping to the browser voice (which may not exist in
-            // headless/cloud browsers at all).
-            playChunk(chunkIndex, attempt + 1);
-            return;
-          }
-          startBrowserSpeech(index, session, "Browser voice · local");
-        };
-        audio.onplaying = () => {
-          settled = true;
-          clearWatchdog();
-          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
-          setSpeechStatus("playing");
-          setSpeechMessage(message);
-        };
+        audioUrlRef.current = url;
         audio.onended = () => {
-          clearWatchdog();
-          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
+          if (audioUrlRef.current === url) {
+            URL.revokeObjectURL(url);
+            audioUrlRef.current = null;
+            audioRef.current = null;
+          }
           playChunk(chunkIndex + 1);
         };
-        audio.onerror = fallback;
-        audio.src = onlineTtsUrl(
-          chunk,
-          language,
-          attempt === 0 ? "translate.google.com" : "translate.googleapis.com",
-        );
-        setSpeechStatus("playing");
-        setSpeechMessage(message);
-        // If neither playing nor error arrives (stalled network), retry
-        // instead of sitting on sentence 1 forever.
-        watchdog = window.setTimeout(fallback, 6000);
-        void audio.play().catch(fallback);
+        audio.onerror = () => {
+          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
+          releaseAudio();
+          startBrowserSpeech(index, session, "Browser voice · local");
+        };
+        void audio.play().then(() => {
+          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
+          setSpeechStatus("playing");
+          setSpeechMessage("Piper voice · local");
+          // Prefetch the next sentence while this one plays.
+          const nextIndex = index + 1;
+          if (nextIndex < sentences.length) {
+            const next = sentences[nextIndex];
+            const nextVoice = next
+              ? piperVoiceForLanguage(detectSpeechLanguage(next.text, readStudentProfile().language))
+              : null;
+            if (nextVoice && nextVoice === piperLoadedVoiceRef.current) {
+              void preparePiperAudio(nextIndex).catch(() => undefined);
+            }
+          }
+        }).catch(() => {
+          if (session !== speechSessionRef.current || audioRef.current !== audio) return;
+          releaseAudio();
+          startBrowserSpeech(index, session, "Browser voice · local");
+        });
       };
       playChunk(0);
     },
-    [releaseAudio, sentences, startBrowserSpeech],
-  );
-
-  // Only called with audio that is already generated, so quality mode
-  // never makes the user wait in silence.
-  const startNeuralSpeech = useCallback(
-    async (index: number, session: number, blob: Blob) => {
-      if (session !== speechSessionRef.current) return;
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.preload = "auto";
-      audio.playbackRate = rateRef.current;
-      speechEngineRef.current = "neural";
-      audioRef.current = audio;
-      audioUrlRef.current = url;
-      audio.onended = () => {
-        if (audioUrlRef.current === url) {
-          URL.revokeObjectURL(url);
-          audioUrlRef.current = null;
-          audioRef.current = null;
-        }
-        if (session !== speechSessionRef.current) return;
-        const nextIndex = index + 1;
-        if (nextIndex < sentences.length) {
-          setCurrentSentence(nextIndex);
-          void startSpeechRef.current(nextIndex, session);
-        } else {
-          setSpeechStatus("idle");
-          setSpeechMessage("");
-        }
-      };
-      audio.onerror = () => {
-        if (session !== speechSessionRef.current || audioRef.current !== audio) return;
-        releaseAudio();
-        startBrowserSpeech(index, session);
-      };
-      try {
-        await audio.play();
-      } catch {
-        if (session !== speechSessionRef.current) return;
-        releaseAudio();
-        startBrowserSpeech(index, session);
-        return;
-      }
-      if (session !== speechSessionRef.current) return;
-      setSpeechStatus("playing");
-      setSpeechMessage(`Quality voice · ${neuralVoiceRef.current}`);
-    },
-    [releaseAudio, sentences.length, startBrowserSpeech],
-  );
-
-  // Generate upcoming Kokoro audio in the background (sequential: parallel
-  // generation on one model slows the next sentence down).
-  const prefetchNeural = useCallback(
-    (fromIndex: number, session: number) => {
-      void (async () => {
-        for (let next = fromIndex; next < Math.min(fromIndex + 2, sentences.length); next += 1) {
-          if (session !== speechSessionRef.current || voiceModeRef.current !== "quality") return;
-          try {
-            await prepareNeuralAudio(next);
-          } catch {
-            neuralFailedRef.current = true;
-            return;
-          }
-        }
-      })();
-    },
-    [prepareNeuralAudio, sentences.length],
+    [preparePiperAudio, releaseAudio, sentences],
   );
 
   const startSpeech = useCallback(
     async (index: number, session: number) => {
       if (session !== speechSessionRef.current) return;
-      const qualityWanted = voiceModeRef.current === "quality" && !neuralFailedRef.current;
-      if (qualityWanted) {
-        prefetchNeural(index, session);
-        const readyBlob = audioCacheRef.current.get(index)?.blob;
-        if (readyBlob) {
-          await startNeuralSpeech(index, session, readyBlob);
-          return;
-        }
-        // Not ready yet: speak NOW with the fast voice. Quality takes over
-        // at a later sentence once its audio exists. No waiting, ever.
-        const percent = neuralDownloadPercentRef.current;
-        startOnlineSpeech(
-          index,
-          session,
-          neuralModelReadyRef.current
-            ? "Fast voice now · quality voice preparing"
-            : `Fast voice now · quality voice downloading${percent !== null ? ` ${percent}%` : ""}`,
-        );
+      const sentence = sentences[index];
+      if (!sentence) {
+        setSpeechStatus("idle");
+        setSpeechMessage("");
         return;
       }
-      startOnlineSpeech(index, session);
+      const language = detectSpeechLanguage(sentence.text, readStudentProfile().language);
+      const voiceId = piperVoiceForLanguage(language);
+      if (voiceModeRef.current !== "piper") {
+        startBrowserSpeech(index, session, "Browser voice · local");
+        return;
+      }
+      if (!voiceId) {
+        // Urdu / Punjabi / Hindi: Piper has no voice, say so honestly.
+        startBrowserSpeech(index, session, "Browser voice · local (no Piper voice for this language)");
+        return;
+      }
+      if (piperFailedRef.current) {
+        startBrowserSpeech(index, session, "Browser voice · local");
+        return;
+      }
+      if (piperLoadedVoiceRef.current && piperLoadedVoiceRef.current !== voiceId) {
+        startBrowserSpeech(index, session, "Browser voice · local (Piper voice changes after reload)");
+        return;
+      }
+      speechEngineRef.current = "piper";
+      setSpeechStatus("playing");
+      if (!audioCacheRef.current.get(index)?.blobs) {
+        setSpeechMessage(
+          piperDownloadedRef.current.has(voiceId)
+            ? "Piper voice preparing… local"
+            : "Downloading voice model… 0% (first time only, please wait)",
+        );
+      }
+      try {
+        const blobs = await preparePiperAudio(index);
+        if (session !== speechSessionRef.current) return;
+        if (speechStatusRef.current === "paused") {
+          // Paused while preparing: audio is cached, Resume plays it now.
+          setSpeechMessage("Piper voice ready · local");
+          return;
+        }
+        playPiperBlobs(index, session, blobs);
+      } catch {
+        if (session !== speechSessionRef.current) return;
+        piperFailedRef.current = true;
+        startBrowserSpeech(index, session, "Browser voice · local");
+      }
     },
-    [prefetchNeural, startNeuralSpeech, startOnlineSpeech],
+    [playPiperBlobs, preparePiperAudio, sentences, startBrowserSpeech],
   );
 
   useEffect(() => {
@@ -801,19 +715,25 @@ export function ClearReadWorkspace() {
         return;
       }
       const audio = audioRef.current;
-      if (!audio) return;
+      if (!audio) {
+        // Paused while Piper was preparing: restart this sentence, its
+        // audio is cached by now so it plays straight away.
+        setSpeechStatus("playing");
+        void startSpeechRef.current(currentSentence, speechSessionRef.current);
+        return;
+      }
       void audio.play().then(() => {
         if (audioRef.current === audio) setSpeechStatus("playing");
       }).catch(() => {
         if (audioRef.current !== audio) return;
         releaseAudio();
-        startOnlineSpeech(currentSentence, speechSessionRef.current);
+        void startSpeechRef.current(currentSentence, speechSessionRef.current);
       });
       return;
     }
     releaseAudio();
     speechEngineRef.current = "browser";
-    neuralFailedRef.current = false;
+    piperFailedRef.current = false;
     const session = speechSessionRef.current + 1;
     speechSessionRef.current = session;
     const startIndex = Math.min(currentSentence, sentences.length - 1);
@@ -854,34 +774,10 @@ export function ClearReadWorkspace() {
     voiceModeRef.current = nextMode;
     setVoiceMode(nextMode);
     try { localStorage.setItem(VOICE_MODE_KEY, nextMode); } catch { /* private mode */ }
-    if (nextMode === "quality") {
-      neuralFailedRef.current = false;
-      setSpeechMessage(
-        neuralModelReadyRef.current
-          ? "Quality voice ready · English only"
-          : "Quality voice downloading in background · Play still starts fast",
-      );
-    } else if (speechStatus === "idle") {
-      setSpeechMessage("");
-    }
-    // Switching mid-read restarts the current sentence on the new mode;
-    // fast mode speaks instantly either way.
+    if (nextMode === "piper") piperFailedRef.current = false;
+    if (speechStatus === "idle") setSpeechMessage("");
+    // Switching mid-read restarts the current sentence on the new voice.
     if (speechStatus !== "idle") {
-      const startIndex = currentSentence;
-      stopSpeech(false);
-      const session = speechSessionRef.current + 1;
-      speechSessionRef.current = session;
-      void startSpeechRef.current(startIndex, session);
-    }
-  };
-
-  const handleNeuralVoiceChange = (nextVoice: NeuralVoice) => {
-    if (nextVoice === neuralVoiceRef.current) return;
-    neuralVoiceRef.current = nextVoice;
-    setNeuralVoice(nextVoice);
-    try { localStorage.setItem(NEURAL_VOICE_KEY, nextVoice); } catch { /* private mode */ }
-    audioCacheRef.current.clear(); // old voice's audio is useless now
-    if (speechStatus !== "idle" && speechEngineRef.current === "neural") {
       const startIndex = currentSentence;
       stopSpeech(false);
       const session = speechSessionRef.current + 1;
@@ -1404,35 +1300,15 @@ export function ClearReadWorkspace() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="fast" className="text-xs">
-                    Fast voice · instant, all languages
+                  <SelectItem value="piper" className="text-xs">
+                    Piper local voice · downloads once
                   </SelectItem>
-                  <SelectItem value="quality" className="text-xs">
-                    Quality voice · English, downloads once
+                  <SelectItem value="browser" className="text-xs">
+                    Browser voice · local
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            {voiceMode === "quality" && (
-              <div className="mb-3">
-                <label className="mb-2 block text-xs font-medium">Quality voice (English)</label>
-                <Select
-                  value={neuralVoice}
-                  onValueChange={(value) => handleNeuralVoiceChange(value as NeuralVoice)}
-                >
-                  <SelectTrigger aria-label="Quality voice (English)" className="h-9 bg-card text-xs shadow-none">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {NEURAL_VOICES.map((voice) => (
-                      <SelectItem key={voice.id} value={voice.id} className="text-xs">
-                        {voice.id} · {voice.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
             <div className="speech-controls">
               <button
                 type="button"
@@ -1461,9 +1337,9 @@ export function ClearReadWorkspace() {
               </div>
             </div>
             <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-              {voiceMode === "quality"
-                ? "Play starts fast right away. The quality voice joins when it is ready."
-                : "Starts right away, in the language of your document. Nothing to download. Fast voice is online: the sentence being read is sent to Google. If it fails, the local browser voice is used."}
+              {voiceMode === "piper"
+                ? "Piper voice runs on this device, in the language of your document. First time it downloads the voice once and saves it here; your text is never sent anywhere. Urdu, Punjabi and Hindi use the browser voice."
+                : "Uses the voice built into your browser, on this device. Nothing is downloaded and your text is never sent anywhere."}
             </p>
             <div className="speed-options" aria-label="Read aloud speed">
               {[0.75, 1, 1.25, 1.5].map((speed) => (
@@ -1484,7 +1360,7 @@ export function ClearReadWorkspace() {
                 className={`mt-3 flex items-center gap-1.5 text-[10px] leading-4 ${speechStatus === "idle" ? "text-destructive" : "text-muted-foreground"}`}
                 role="status"
               >
-                {voiceMode === "quality" && !neuralModelReadyRef.current && (
+                {speechStatus === "playing" && speechEngineRef.current === "piper" && !audioRef.current && (
                   <LoaderCircle size={11} className="shrink-0 animate-spin" />
                 )}
                 <span>{speechMessage}</span>
