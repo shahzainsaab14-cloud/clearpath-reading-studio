@@ -6,6 +6,7 @@
 // inside the free 10,000 neurons/day allocation.
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGINS = new Set([
+  "https://clearstudent.pages.dev",
   "https://clearpath-reading-studio.vercel.app",
   "http://localhost:5173",
   "http://localhost:3000",
@@ -53,7 +54,8 @@ function json(body, status, origin) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Origin not allowed." }, 403, "null");
+    const allowed = ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.clearstudent\.pages\.dev$/.test(origin);
+    if (!allowed) return json({ error: "Origin not allowed." }, 403, "null");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
     if (request.method !== "POST") return json({ error: "Use POST." }, 405, origin);
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
