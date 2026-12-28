@@ -1089,6 +1089,9 @@ export function ClearReadWorkspace() {
               </button>
             ))}
           </div>
+          <div className="mt-6 min-w-0">
+            <AiExplain initialText="Students who fail to submit the signed authorisation form by 15 January will be excluded from the excursion." />
+          </div>
         </section>
       ) : studentSection !== "read" ? (
         <StudentHelpSection section={studentSection} onNavigate={goSection} />

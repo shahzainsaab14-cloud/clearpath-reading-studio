@@ -326,7 +326,7 @@ function GradBuddyPlan() {
 function CheckList({ title, items }: { title: string; items: string[] }) {
   const [checked, setChecked] = useState<boolean[]>(() => items.map(() => false));
   return (
-    <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 help-card">
+    <section className="flex flex-col rounded-xl border border-border bg-card p-5 help-card">
       <h3 className="text-xl font-bold">{title}</h3>
       <div className="mt-4 space-y-3">
         {items.map((item, index) => (
@@ -632,6 +632,7 @@ function MoneyPlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
           ]}
         />
       </div>
+      <div className="mt-6 min-w-0"><AiExplain initialText="The total cost of attendance includes tuition, housing and books, and grants do not need to be repaid, but loans must be repaid with interest." /></div>
       <NextSteps onNavigate={onNavigate} steps={[["local", "Find free help in Local Help"], ["grade", "Check Grade Plan"]]} />
     </SectionShell>
   );
@@ -1087,8 +1088,8 @@ function FormHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => vo
         )}
       </p>
 
-      <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-2">
-        <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+        <section className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
           <h2 className="text-2xl font-bold">What the words mean</h2>
           <dl className="mt-5 space-y-4">
             {guide.fields.map(([word, meaning, keepOriginal]) => (
@@ -1104,7 +1105,7 @@ function FormHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => vo
             ))}
           </dl>
         </section>
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <CheckList key={`${country}-${formType}`} title="Documents to prepare" items={[...new Map(guide.documents.map((d) => [d.toLowerCase().replace(/ if asked$/, ""), d])).values()]} />
           <section className="rounded-xl border border-border bg-card p-5 sm:p-7 help-card">
             <h2 className="text-2xl font-bold">{guide.sentenceHeading}</h2>
@@ -1142,7 +1143,7 @@ function FormHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => vo
         </div>
       </div>
 
-      <div className="mt-6"><AiExplain /></div>
+      <div className="mt-6 min-w-0 clear-both"><AiExplain initialText="A parent or guardian must sign this form and return it to the school office before the deadline." /></div>
       <NextSteps onNavigate={onNavigate} steps={[["local", "Find free help in Local Help"], ["money", "Plan money with GradBuddy"]]} />
     </SectionShell>
   );
@@ -1247,6 +1248,7 @@ function GradePlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
           <PrintButton />
         </section>
       </div>
+      <div className="mt-6 min-w-0"><AiExplain initialText="Your final average is weighted, so subjects with more hours count more than subjects with fewer hours." /></div>
       <NextSteps onNavigate={onNavigate} steps={[["money", "Plan money with GradBuddy"], ["read", "Read your school documents"]]} />
     </SectionShell>
   );
@@ -1366,6 +1368,7 @@ function LocalHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => v
               ))}
             </div>
       </section>
+      <div className="mt-6 min-w-0"><AiExplain initialText="Students may apply for free textbooks if the family income is below the limit set by the municipality." /></div>
       <NextSteps onNavigate={onNavigate} steps={[["form", "Understand the form"], ["grade", "Check Grade Plan"]]} />
     </SectionShell>
   );

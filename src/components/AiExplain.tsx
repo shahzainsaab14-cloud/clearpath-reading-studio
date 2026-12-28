@@ -59,7 +59,7 @@ export function AiExplain({ initialText = "" }: { initialText?: string }) {
   }
 
   return (
-    <section className="rounded-xl border border-primary/40 bg-card p-5 sm:p-7 help-card print:hidden" aria-label={s.title} data-no-translate>
+    <section className="w-full min-w-0 rounded-xl border border-primary/40 bg-card p-5 sm:p-7 help-card print:hidden" aria-label={s.title} data-no-translate>
       <h2 className="flex items-center gap-2 text-2xl font-bold">
         <Sparkles aria-hidden="true" /> {s.title}
       </h2>
