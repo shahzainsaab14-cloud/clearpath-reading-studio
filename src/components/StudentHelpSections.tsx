@@ -332,7 +332,7 @@ function CheckList({ title, items }: { title: string; items: string[] }) {
           <label key={item} className="flex cursor-pointer items-start gap-3 text-base leading-7">
             <input
               type="checkbox"
-              className="mt-1.5 h-5 w-5 shrink-0 accent-teal-700"
+              className="mt-1.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
               checked={checked[index] ?? false}
               onChange={() =>
                 setChecked((current) =>

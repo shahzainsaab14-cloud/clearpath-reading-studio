@@ -52,6 +52,7 @@ import {
   type StudentSection,
 } from "@/components/StudentHelpSections";
 import { LanguageSetting, PrivacyHeaderBadge } from "@/components/LanguageSetting";
+import { ColorThemeSetting } from "@/components/ColorThemeSetting";
 import { STUDENT_PROFILE_EVENT, readStudentProfile, updateStudentProfile, type StudentProfile } from "@/components/studentProfile";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
@@ -910,10 +911,10 @@ export function ClearReadWorkspace() {
             </button>
             <div className="brand-mark shrink-0" aria-hidden="true">
               <svg viewBox="0 0 48 48" width="36" height="36" role="img" aria-label="ClearStudent logo">
-                <rect width="48" height="48" rx="11" fill="#0F766E" />
+                <rect width="48" height="48" rx="11" fill="var(--primary)" />
                 <path d="M24 14c-3-2.6-7-3.6-12-3v21c5-.6 9 .4 12 3 3-2.6 7-3.6 12-3V11c-5-.6-9 .4-12 3Z" fill="#FFFFFF" />
-                <path d="M24 14v21" stroke="#0F766E" strokeWidth="2" />
-                <path d="m18.5 24 3.6 3.6L30 19.5" fill="none" stroke="#0F766E" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M24 14v21" stroke="var(--primary)" strokeWidth="2" />
+                <path d="m18.5 24 3.6 3.6L30 19.5" fill="none" stroke="var(--primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
             <div className="min-w-0">
@@ -924,6 +925,7 @@ export function ClearReadWorkspace() {
             </div>
           </div>
           <div className="flex min-w-0 shrink items-center gap-2 sm:gap-5">
+            <ColorThemeSetting />
             <LanguageSetting />
             <div className="hidden items-center gap-2 text-[11px] font-medium text-muted-foreground md:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
