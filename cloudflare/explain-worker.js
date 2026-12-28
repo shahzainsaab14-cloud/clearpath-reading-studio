@@ -1,4 +1,4 @@
-// ClearStudent AI Explain — Cloudflare Worker (free Workers AI allocation).
+// ClearStudent Mini-Clear Explain — Cloudflare Worker (free Workers AI allocation).
 // No secrets here: the AI binding is provided by Cloudflare.
 // Model note: @cf/meta/llama-3.2-3b-instruct was deprecated 2026-11-20.
 // GLM-4.7-Flash with thinking off answers directly in chat-completion shape
@@ -17,8 +17,17 @@ const LANGUAGES = {
   de: "German", pt: "Portuguese", ar: "Arabic", hi: "Hindi", pa: "Punjabi",
   uk: "Ukrainian", "zh-CN": "Chinese (Simplified)",
 };
-// Best-effort per-isolate rate limit: 10 explains per minute per IP.
+// Best-effort per-isolate limits: 10/minute/IP and 20/day/IP (UTC date).
 const hits = new Map();
+const dailyHits = new Map();
+function dailyLimited(ip) {
+  const key = `${ip}|${new Date().toISOString().slice(0,10)}`;
+  const count = dailyHits.get(key) || 0;
+  if (count >= 20) return true;
+  dailyHits.set(key, count + 1);
+  if (dailyHits.size > 10000) dailyHits.clear();
+  return false;
+}
 function rateLimited(ip) {
   const now = Date.now();
   const list = (hits.get(ip) || []).filter((t) => now - t < 60000);
@@ -55,6 +64,7 @@ export default {
     const language = LANGUAGES[data?.language] || "English";
     if (!text) return json({ error: "Write or paste a hard sentence first." }, 400, origin);
     if (text.length > 1200) return json({ error: "Text is too long. Use one hard sentence (max 1200 characters)." }, 413, origin);
+    if (dailyLimited(ip)) return json({ error: "Mini-Clear limit finished today (20/20). Come back tomorrow." }, 429, origin);
     try {
       const answer = await env.AI.run(MODEL, {
         messages: [
@@ -66,11 +76,11 @@ export default {
         chat_template_kwargs: { enable_thinking: false },
       });
       const explanation = (answer?.response || answer?.choices?.[0]?.message?.content || "").trim();
-      if (!explanation) return json({ error: "AI gave no answer. Try again." }, 502, origin);
+      if (!explanation) return json({ error: "Mini-Clear gave no answer. Try again." }, 502, origin);
       return json({ explanation, model: MODEL }, 200, origin);
     } catch (error) {
       console.error("AI explain failed", error?.message || error);
-      return json({ error: "AI is busy or the free daily limit is finished. Try again later." }, 503, origin);
+      return json({ error: "Mini-Clear is busy or the free daily limit is finished. Try again later." }, 503, origin);
     }
   },
 };
