@@ -67,6 +67,7 @@ html[data-color-theme="red"]{--background:oklch(.965 .012 25);--primary:oklch(.5
 html[data-color-theme="purple"]{--background:oklch(.965 .014 305);--primary:oklch(.49 .19 303);--accent:oklch(.94 .04 305);--accent-foreground:oklch(.43 .17 303);--ring:oklch(.49 .19 303);--paper:oklch(.965 .014 305);--soft-accent:oklch(.95 .035 305);--border:oklch(.89 .03 305);--input:oklch(.89 .03 305)}
 html[data-color-theme="dark"]{--background:oklch(.17 .015 260);--foreground:oklch(.94 .01 260);--card:oklch(.22 .018 260);--card-foreground:oklch(.94 .01 260);--popover:oklch(.22 .018 260);--popover-foreground:oklch(.94 .01 260);--primary:oklch(.72 .13 187);--primary-foreground:oklch(.16 .03 200);--secondary:oklch(.28 .02 260);--secondary-foreground:oklch(.94 .01 260);--muted:oklch(.28 .02 260);--muted-foreground:oklch(.78 .015 260);--accent:oklch(.3 .045 187);--accent-foreground:oklch(.9 .06 187);--border:oklch(.36 .02 260);--input:oklch(.42 .02 260);--ring:oklch(.72 .13 187);--paper:oklch(.2 .015 260);--soft-accent:oklch(.28 .04 187);--focus-shade:oklch(.17 .015 260/64%)}
 html[data-color-theme="dark"] .control-rail,html[data-color-theme="dark"] .sheet-meta{background:var(--card)}
+html[data-color-theme="dark"] .app-header{background:oklch(.2 .018 260/92%);color:var(--foreground)}
 html[data-color-theme="dark"] input,html[data-color-theme="dark"] textarea,html[data-color-theme="dark"] select{color-scheme:dark}
 
 * {
