@@ -425,7 +425,7 @@ function coreTranslation(lang: string, text: string) {
 }
 
 export function PrivacyHeaderBadge() {
-  return <>Local only · Nothing uploaded</>;
+  return <>Private by default · Sends only on click</>;
 }
 const translatable = (s: string) => /[A-Za-z]{2,}/.test(s) && s.trim() !== "ClearStudent" && s.length < 500;
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { initialSiteLanguage } from "./LanguageSetting";
+import { AiExplain } from "./AiExplain";
 import {
   CURRENCY_SYMBOL,
   STUDENT_PROFILE_EVENT,
@@ -1141,6 +1142,7 @@ function FormHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => vo
         </div>
       </div>
 
+      <div className="mt-6"><AiExplain /></div>
       <NextSteps onNavigate={onNavigate} steps={[["local", "Find free help in Local Help"], ["money", "Plan money with GradBuddy"]]} />
     </SectionShell>
   );

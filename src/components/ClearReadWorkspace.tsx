@@ -53,6 +53,7 @@ import {
 } from "@/components/StudentHelpSections";
 import { LanguageSetting, PrivacyHeaderBadge } from "@/components/LanguageSetting";
 import { ColorThemeSetting } from "@/components/ColorThemeSetting";
+import { AiExplain } from "@/components/AiExplain";
 import { STUDENT_PROFILE_EVENT, readStudentProfile, updateStudentProfile, type StudentProfile } from "@/components/studentProfile";
 
 const FONT_FAMILIES: Record<FontChoice, string> = {
@@ -1518,6 +1519,9 @@ export function ClearReadWorkspace() {
             <div className="reading-help mt-3 flex items-center justify-between gap-4 px-1 text-[9px] leading-4 text-muted-foreground print:hidden">
               <span>Processed on this device · No account required</span>
               <span className="hidden sm:inline">Select a sentence to set the speech starting point</span>
+            </div>
+            <div className="mt-4">
+              <AiExplain key={documentData.title} initialText={sentences[0]?.text || ""} />
             </div>
           </div>
         </section>

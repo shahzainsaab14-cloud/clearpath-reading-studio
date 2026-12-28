@@ -27,6 +27,7 @@ In my school, students and families receive dense PDFs, circulars, forms and cos
 - Local Piper read-aloud by default (browser voice fallback; no Piper voice for Urdu, Punjabi or Hindi). First play may download the used voice once, then it is cached on the device.
 - Print / Save PDF export for the adapted document.
 - Documents stay on the user's device and are not uploaded to a ClearStudent backend.
+- **Explain simple AI** (also in Form Help): paste one hard sentence and press the button to get easy words in the selected interface language. Only that sentence is sent, only on click, to a Cloudflare Worker (`cloudflare/explain-worker.js`) using the free Workers AI allocation (`@cf/meta/llama-3.2-3b-instruct`, AI binding, no key in the browser). CORS is limited to the ClearStudent site and localhost, with size and rate limits.
 
 ### Money Plan
 
@@ -55,6 +56,7 @@ Search guidance for free books, study places/libraries, school meals, transport 
 - Reader documents and PDFs stay on the device.
 - Local Money Plan, form, grade and local-help checklists run locally.
 - GradBuddy plan numbers, including family income, are sent to GradBuddy only after the user presses **Get GradBuddy Plan**; ClearStudent does not store them.
+- Explain simple AI sends only the pasted sentence to Cloudflare AI, only after the user presses **Explain simple**; ClearStudent does not store it. Do not paste passwords or private documents.
 
 ## Tech stack
 
