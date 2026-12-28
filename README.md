@@ -2,7 +2,7 @@
 
 **Division: Middle/High School Division**
 
-ClearStudent turns dense PDFs and pasted text into calm, readable pages directly in the browser, then helps students with the next school-life problems around those documents: money, forms, grades and local help. The home hero says this in two simple lines, with **Start reading** and **Plan my money** calls to action, so a first-time visitor knows what the app does immediately. The interface uses one calm teal system across the header, section top bar, cards, inputs and buttons, with larger tap targets and a clean mobile layout.
+ClearStudent turns dense PDFs and pasted text into calm, readable pages directly in the browser, then helps students with the next school-life problems around those documents: money, forms, grades and local help. The home main spot is **GradBuddy Money Plan** (real US college costs, grants and loan plan), with a big **Neurodivergent? Click here** section opening adaptive Read. The five tools are one connected student plan with next-step links and a student-plan summary bar. There is no translation tool or dictionary-summary section; the header language selector only changes ClearStudent interface text using built-in dictionaries. The interface uses one calm teal system across the header, section top bar, cards, inputs and buttons, with larger tap targets and a clean mobile layout.
 
 - Live demo: https://clearpath-reading-studio.vercel.app/
 - Source code: https://github.com/shahzainsaab14-cloud/clearpath-reading-studio
@@ -14,7 +14,7 @@ Cosmo Hacks 2026 theme is **Tech for Student & Community Life**: solving a local
 
 In my school, students and families receive dense PDFs, circulars, forms and cost information that are hard to read and hard to act on, especially for readers with dyslexia, ADHD or visual fatigue, and for families who do not read Italian easily. ClearStudent solves this local school problem in one simple top bar:
 
-**Read | Form Help | Local Help | Money Plan | Grade Plan**
+**Money Plan (GradBuddy) | Read | Form Help | Local Help | Grade Plan**
 
 ## Features
 
@@ -24,13 +24,13 @@ In my school, students and families receive dense PDFs, circulars, forms and cos
 - Adaptive typography: Original and Adaptive views, Atkinson Hyperlegible / serif / monospace, font size, line height, letter spacing and line measure controls.
 - Focus aids: bionic word-prefix bolding and a reading focus ruler.
 - Readability metrics: word count, average sentence length, estimated reading time and Flesch–Kincaid grade.
-- Local neural read-aloud with Kokoro voices `am_michael`, `af_bella` and `bf_emma`: WebGPU uses `q4f16`, WASM uses `q8`. First play downloads the voice once, so it may take a little time; after that it starts faster.
+- Local Piper read-aloud by default (browser voice fallback; no Piper voice for Urdu, Punjabi or Hindi). First play may download the used voice once, then it is cached on the device.
 - Print / Save PDF export for the adapted document.
 - Documents stay on the user's device and are not uploaded to a ClearStudent backend.
 
 ### Money Plan
 
-Education cost and free-help planning in one section, aligned with the GradBuddy prize track idea of helping students make informed decisions about paying for education.
+GradBuddy is the main Money Plan mode, with Simple Local Budget for other schools/countries. Education cost and free-help planning in one section, aligned with the GradBuddy prize track idea of helping students make informed decisions about paying for education.
 
 Inputs: years of study, yearly tuition/fees, yearly living/books/transport, yearly grants/scholarships, yearly family contribution, loan amount, loan interest and repayment years.
 
@@ -60,7 +60,7 @@ Search guidance for free books, study places/libraries, school meals, transport 
 
 - React, TypeScript, Tailwind CSS, Vite
 - pdfjs-dist for client-side PDF parsing
-- kokoro-js (WebGPU `q4f16` / WASM `q8`) with Web Speech API fallback
+- Piper local voice with Web Speech API fallback
 - Deployed on Vercel
 
 ## Run locally

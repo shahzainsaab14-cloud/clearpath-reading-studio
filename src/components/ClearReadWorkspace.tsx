@@ -425,14 +425,6 @@ export function ClearReadWorkspace() {
     setControlsOpen(false);
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   };
-  const decodeFormTerms = () => {
-    const clean = documentData.text.replace(/\s+/g, " ").trim();
-    const sentences = clean.match(/[^.!?]+[.!?]+/g) ?? [clean];
-    const keywords = ["deadline","form","document","signature","sign","office","enrol","fee","payment","scadenza","modulo","documento","firma","segreteria","iscrizione"];
-    const picked = sentences.filter((x) => keywords.some((k) => x.toLowerCase().includes(k))).slice(0, 2).join(" ").trim();
-    updateStudentProfile({ formSentence: (picked || sentences[0] || clean).slice(0, 480) });
-    goSection("form");
-  };
 
   const startBrowserSpeech = useCallback(
     (index: number, session: number, message = "Browser voice · local") => {
@@ -945,12 +937,12 @@ export function ClearReadWorkspace() {
       <section className="clearread-hero print:hidden" aria-label="What ClearStudent does">
         <div className="clearread-hero-inner">
           <div className="clearread-hero-copy">
-            <p className="clearread-hero-eyebrow">For students who find reading hard</p>
+            <p className="clearread-hero-eyebrow">Main plan · GradBuddy Money Plan</p>
             <h1 className="clearread-hero-title">Student life, made clear.</h1>
             <p className="clearread-hero-text">
-              ClearStudent makes school documents easy to read — for dyslexia, ADHD, tired eyes, or
-              any student who finds reading hard. It also helps with education money, forms,
-              grades and local help.
+              Start with GradBuddy: real US college costs, grants and loan plan. Then follow one
+              connected student plan — read documents, understand forms, find local free help and
+              check grades.
             </p>
           </div>
           <div className="clearread-hero-actions">
@@ -968,7 +960,14 @@ export function ClearReadWorkspace() {
                 );
               }}
             >
-              Plan my money
+              Start GradBuddy Money Plan →
+            </button>
+            <button
+              type="button"
+              className="clearread-hero-cta"
+              onClick={() => goSection("read")}
+            >
+              Neurodivergent? Click here
             </button>
           </div>
         </div>
@@ -1008,7 +1007,7 @@ export function ClearReadWorkspace() {
       </nav>
       )}
 
-      {(planProfile.moneyGap || planProfile.gradeAverage || planProfile.formSentence) && (
+      {(
         <section className="mx-auto mt-6 max-w-[1200px] px-4 print:hidden sm:px-6" aria-label="Your student plan">
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/30 bg-accent p-4">
             <strong className="text-base">Your student plan</strong>
@@ -1025,11 +1024,17 @@ export function ClearReadWorkspace() {
                 Average now <span data-no-translate>{planProfile.gradeAverage.toFixed(2)}</span> · target <span data-no-translate>{(planProfile.gradeTarget || 0).toFixed(2)}</span> — Grade Plan →
               </button>
             ) : null}
-            {planProfile.formSentence ? (
-              <button type="button" onClick={() => goSection("form")}
-                className="min-h-11 rounded-full border border-primary bg-card px-4 text-sm font-bold text-primary">
-                Decode form terms →
-              </button>
+            {!planProfile.moneyGap && !planProfile.gradeAverage ? (
+              <>
+                <button type="button" onClick={() => goSection("money")}
+                  className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground">
+                  Start GradBuddy Money Plan →
+                </button>
+                <button type="button" onClick={() => goSection("read")}
+                  className="min-h-11 rounded-full border border-primary bg-card px-4 text-sm font-bold text-primary">
+                  Neurodivergent? Click here
+                </button>
+              </>
             ) : null}
           </div>
         </section>
@@ -1037,47 +1042,48 @@ export function ClearReadWorkspace() {
 
       {studentSection === "home" ? (
         <section className="mx-auto max-w-[1200px] px-4 py-8 print:hidden sm:px-6" aria-label="Everything ClearStudent can do">
-          <h2 className="text-2xl font-bold tracking-tight">Your student toolkit — 3 simple steps</h2>
+          <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+            <button type="button" onClick={() => goSection("money")}
+              className="rounded-3xl border border-primary/40 bg-primary p-6 text-left text-primary-foreground shadow-md transition hover:-translate-y-0.5 sm:p-8">
+              <span className="text-sm font-extrabold uppercase tracking-[0.14em]">Main spot · GradBuddy</span>
+              <span className="mt-3 block text-3xl font-extrabold tracking-tight">GradBuddy Money Plan</span>
+              <span className="mt-3 block max-w-xl text-base leading-7">
+                Real US college costs, grants and a loan plan first — before you borrow. Then use
+                Local Help for free money and Grade Plan to stay on track.
+              </span>
+              <span className="mt-5 block text-base font-extrabold">Start GradBuddy Money Plan →</span>
+            </button>
+            <button type="button" onClick={() => goSection("read")}
+              className="rounded-3xl border-2 border-primary bg-accent p-6 text-left shadow-sm transition hover:-translate-y-0.5 sm:p-8">
+              <span className="text-sm font-extrabold uppercase tracking-[0.14em] text-primary">Adaptive reading</span>
+              <span className="mt-3 block text-3xl font-extrabold tracking-tight">Neurodivergent? Click here</span>
+              <span className="mt-3 block text-base leading-7 text-muted-foreground">
+                For dyslexia, ADHD, autism, tired eyes or reading that feels hard: big clear
+                letters, spacing controls, focus ruler and Piper read-aloud.
+              </span>
+              <span className="mt-5 block text-base font-extrabold text-primary">Open Read →</span>
+            </button>
+          </div>
+
+          <h2 className="mt-10 text-2xl font-bold tracking-tight">One connected student plan</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Pick what you need. Each part is simple: read documents, plan money, understand
-            forms, check grades, or find free help near you.
+            Follow the steps in order, or jump to the one you need. Each tool sends you to the
+            next useful step.
           </p>
-          <div className="mt-8 space-y-8">
+          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
             {([
-              ["1 · Understand School", [
-                ["read", "Read", "Open a PDF or paste text. Read it calmly, with big clear letters and read-aloud."],
-              ]],
-              ["2 · Paperwork & Local Aid", [
-                ["form", "Form Help", "Understand school forms step by step. See what each word means and what documents you need."],
-                ["local", "Local Help", "Find free books, study places, food help and discounts near your school."],
-              ]],
-              ["3 · Plan Money & Grades", [
-                ["money", "Money Plan", "See how much studying costs, what free help you can get, and if a loan is safe."],
-                ["grade", "Grade Plan", "Write your grades. See your average and what grade you need next."],
-              ]],
-            ] as Array<[string, Array<[StudentSection, string, string]>]>).map(([group, cards]) => (
-              <div key={group}>
-                <h3 className="text-sm font-extrabold uppercase tracking-[0.12em] text-primary">{group}</h3>
-                <div className="mt-3 grid items-end gap-4 sm:grid-cols-2">
-                  {cards.map(([id, title, text]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className="rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                      onClick={() => {
-                        if (id !== "read") stopSpeech();
-                        setStudentSection(id);
-                        setControlsOpen(false);
-                        requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-                      }}
-                    >
-                      <span className="text-base font-bold">{title}</span>
-                      <span className="mt-2 block text-sm leading-6 text-muted-foreground">{text}</span>
-                      <span className="mt-4 block text-sm font-semibold text-primary">Open →</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              ["money", "1 · Money Plan", "GradBuddy first: costs, grants and safe loan plan.", "Next: Local Help"],
+              ["read", "2 · Read", "Open a PDF or paste text. Read calmly with read-aloud.", "Next: Form Help"],
+              ["form", "3 · Form Help", "Understand school forms and documents you need.", "Next: Local Help"],
+              ["local", "4 · Local Help", "Find free books, grants, transport and study places.", "Next: Grade Plan"],
+              ["grade", "5 · Grade Plan", "See your average and what grade you need next.", "Back to Money Plan"],
+            ] as Array<[StudentSection, string, string, string]>).map(([id, title, text, next]) => (
+              <button key={id} type="button" onClick={() => goSection(id)}
+                className="rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <span className="text-base font-bold">{title}</span>
+                <span className="mt-2 block text-sm leading-6 text-muted-foreground">{text}</span>
+                <span className="mt-4 block text-sm font-semibold text-primary">{next} →</span>
+              </button>
             ))}
           </div>
         </section>
@@ -1415,10 +1421,10 @@ export function ClearReadWorkspace() {
               </button>
               <button
                 type="button"
-                onClick={decodeFormTerms}
+                onClick={() => goSection("form")}
                 className="min-h-11 rounded-full border border-primary px-5 text-sm font-bold text-primary hover:bg-accent"
               >
-                Decode form terms
+                Next step: Form Help →
               </button>
             </div>
 

@@ -25,11 +25,11 @@ export type StudentSection = "read" | "money" | "form" | "grade" | "local";
 // Journey order: 1 Understand School, 2 Paperwork & Local Aid,
 // 3 Plan Money & Grades.
 export const STUDENT_SECTIONS: Array<{ id: StudentSection; label: string; group?: string }> = [
-  { id: "read", label: "Read", group: "1 · Understand School" },
-  { id: "form", label: "Form Help", group: "2 · Paperwork & Local Aid" },
-  { id: "local", label: "Local Help" },
-  { id: "money", label: "Money Plan", group: "3 · Plan Money & Grades" },
-  { id: "grade", label: "Grade Plan" },
+  { id: "money", label: "Money Plan", group: "1 · GradBuddy" },
+  { id: "read", label: "Read", group: "2 · Read" },
+  { id: "form", label: "Form Help", group: "3 · Forms" },
+  { id: "local", label: "Local Help", group: "4 · Local" },
+  { id: "grade", label: "Grade Plan", group: "5 · Grades" },
 ];
 
 function numberValue(value: string) {
@@ -394,6 +394,24 @@ function SectionShell({
   );
 }
 
+function NextSteps({ onNavigate, steps }: { onNavigate?: (section: StudentSection) => void; steps: Array<[StudentSection, string]> }) {
+  if (!onNavigate) return null;
+  return (
+    <section className="mt-6 rounded-2xl border border-primary/30 bg-accent p-5 print:hidden" aria-label="Next step in your student plan">
+      <strong className="text-base">Your student plan</strong>
+      <span className="ml-2 text-sm text-muted-foreground">Next step:</span>
+      <div className="mt-3 flex flex-wrap gap-3">
+        {steps.map(([section, label]) => (
+          <button key={section} type="button" onClick={() => onNavigate(section)}
+            className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground">
+            {label} →
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function useStudentProfile() {
   const [profile, setProfile] = useState<StudentProfile>(() => readStudentProfile());
   useEffect(() => {
@@ -436,7 +454,7 @@ function MoneyPlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
     () => new Intl.NumberFormat(currency === "USD" ? "en-US" : currency === "GBP" ? "en-GB" : "en-IE", { style: "currency", currency, maximumFractionDigits: 0 }),
     [currency],
   );
-  const [mode, setMode] = useState<"local" | "gradbuddy">("local");
+  const [mode, setMode] = useState<"local" | "gradbuddy">("gradbuddy");
   const [years, setYears] = useState("3");
   const [tuition, setTuition] = useState("1500");
   const [living, setLiving] = useState("2500");
@@ -496,12 +514,12 @@ function MoneyPlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
     <SectionShell
       icon={<WalletCards size={28} aria-hidden="true" />}
       title="Money Plan"
-      intro="See the full school cost in simple numbers. This includes free help and scholarships, so you do not plan a loan before checking free money first."
+      intro="GradBuddy is the main plan: real US college costs, grants and loans. Simple Local Budget is there for any other school or country."
     >
       <div className="mb-6 flex flex-wrap gap-2 rounded-2xl border border-border bg-secondary/60 p-2" role="group" aria-label="Choose one way to plan">
         {([
+          ["gradbuddy", "GradBuddy Money Plan"],
           ["local", "Simple Local Budget"],
-          ["gradbuddy", "US University Estimator (GradBuddy)"],
         ] as const).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
             className={`min-h-12 flex-1 rounded-xl border px-4 text-base font-bold ${mode === value ? "border-primary bg-primary text-primary-foreground shadow" : "border-transparent bg-transparent"}`}>
@@ -509,6 +527,7 @@ function MoneyPlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
           </button>
         ))}
       </div>
+      {mode === "local" && (<>
       <div className="mb-4 flex flex-wrap items-center gap-3" role="group" aria-label="Student presets">
         <span className="text-base font-bold">Start with a student like you</span>
         {moneyPresets.map(([id, label, values]) => (
@@ -528,6 +547,7 @@ function MoneyPlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
           </button>
         ))}
       </div>
+      </>)}
       {mode === "local" ? (
       <div className="grid items-stretch gap-6 lg:grid-cols-[1fr_0.9fr]">
         <section className="flex h-full flex-col rounded-xl border border-border bg-card p-5 sm:p-7 help-card" aria-label="Education cost inputs">
@@ -611,6 +631,7 @@ function MoneyPlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
           ]}
         />
       </div>
+      <NextSteps onNavigate={onNavigate} steps={[["local", "Find free help in Local Help"], ["grade", "Check Grade Plan"]]} />
     </SectionShell>
   );
 }
@@ -841,7 +862,7 @@ function genericGuides(countryCode: string): Record<FormType, FormGuide> {
   };
 }
 
-// Shared country for Form Help and Language Help. A country picked by hand
+// Shared country for Form Help. A country picked by hand
 // sticks only for the site language it was picked in: switching the site
 // language (for example to Punjabi) follows that language's country again
 // (Pakistan), so Italy-only words never stay stuck on screen.
@@ -1015,7 +1036,7 @@ function useSiteLanguage() {
   return siteLang;
 }
 
-function FormHelp() {
+function FormHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => void }) {
   const siteLang = useSiteLanguage();
   const profile = useStudentProfile();
   const [formType, setFormType] = useState<FormType>("school");
@@ -1120,29 +1141,12 @@ function FormHelp() {
         </div>
       </div>
 
-      {profile.formSentence && (
-        <section className="mt-6 rounded-xl border border-primary/30 bg-accent p-5 sm:p-7 help-card">
-          <h2 className="text-2xl font-bold">Terms from your document</h2>
-          <p className="mt-3 text-base leading-7" data-no-translate>{profile.formSentence}</p>
-          <ul className="mt-4 space-y-2 text-base leading-7">
-            {[
-              ["Deadline / scadenza", "Last day to send the form."],
-              ["Signature / firma", "Parent or guardian signs if you are under 18."],
-              ["Documents / documenti", "Papers you must attach to the form."],
-              ["Fee / payment", "Money to pay. Ask if free help or a discount exists first."],
-              ["School office / segreteria", "The office that can explain the form and check your documents."],
-            ].filter(([term]) => term.toLowerCase().split(" / ").some((w) => profile.formSentence!.toLowerCase().includes(w.split(" ")[0]))).map(([term, meaning]) => (
-              <li key={term}><strong>{term}:</strong> {meaning}</li>
-            ))}
-          </ul>
-          <p className="mt-3 text-base font-semibold">Check dates and numbers with the school office.</p>
-        </section>
-      )}
+      <NextSteps onNavigate={onNavigate} steps={[["local", "Find free help in Local Help"], ["money", "Plan money with GradBuddy"]]} />
     </SectionShell>
   );
 }
 
-function GradePlan() {
+function GradePlan({ onNavigate }: { onNavigate?: (section: StudentSection) => void }) {
   const profile = useStudentProfile();
   const [scale, setScale] = useState<GradeScale>(() => readStudentProfile().gradeScale);
   const [grades, setGrades] = useState(() => (scale === 100 ? "60, 70, 55, 80" : scale === 4 ? "2.5, 3.0, 2.0, 3.5" : "6, 7, 5, 8"));
@@ -1241,11 +1245,12 @@ function GradePlan() {
           <PrintButton />
         </section>
       </div>
+      <NextSteps onNavigate={onNavigate} steps={[["money", "Plan money with GradBuddy"], ["read", "Read your school documents"]]} />
     </SectionShell>
   );
 }
 
-function LocalHelp() {
+function LocalHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => void }) {
   const siteLang = useSiteLanguage();
   const profile = useStudentProfile();
   const [city, setCity] = useState("");
@@ -1359,13 +1364,14 @@ function LocalHelp() {
               ))}
             </div>
       </section>
+      <NextSteps onNavigate={onNavigate} steps={[["form", "Understand the form"], ["grade", "Check Grade Plan"]]} />
     </SectionShell>
   );
 }
 
 export function StudentHelpSection({ section, onNavigate }: { section: Exclude<StudentSection, "read">; onNavigate?: (section: StudentSection) => void }) {
   if (section === "money") return <MoneyPlan onNavigate={onNavigate} />;
-  if (section === "form") return <FormHelp />;
-  if (section === "grade") return <GradePlan />;
-  return <LocalHelp />;
+  if (section === "form") return <FormHelp onNavigate={onNavigate} />;
+  if (section === "grade") return <GradePlan onNavigate={onNavigate} />;
+  return <LocalHelp onNavigate={onNavigate} />;
 }

@@ -8,13 +8,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Read school documents clearly, plan education costs and free help, understand forms, translate Italian school text, plan grades and find local help.",
+          "GradBuddy money plan for US colleges, adaptive reading for neurodivergent students, form help, local free help and grade planning.",
       },
       { property: "og:title", content: "ClearStudent — Student life, made clearer" },
       {
         property: "og:description",
         content:
-          "A local-first student workspace: readable documents, money planning, form help, language help, grade planning and local help.",
+          "One connected student plan: GradBuddy money planning, adaptive reading, form help, local free help and grade planning.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
