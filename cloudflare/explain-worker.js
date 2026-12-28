@@ -1,6 +1,10 @@
 // ClearStudent AI Explain — Cloudflare Worker (free Workers AI allocation).
 // No secrets here: the AI binding is provided by Cloudflare.
-const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+// Model note: @cf/meta/llama-3.2-3b-instruct was deprecated 2026-11-20.
+// GLM-4.7-Flash with thinking off answers directly in chat-completion shape
+// (choices[0].message.content) and uses ~1-2 neurons per explain, well
+// inside the free 10,000 neurons/day allocation.
+const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGINS = new Set([
   "https://clearpath-reading-studio.vercel.app",
   "http://localhost:5173",
@@ -59,11 +63,13 @@ export default {
         ],
         max_tokens: 220,
         temperature: 0.2,
+        chat_template_kwargs: { enable_thinking: false },
       });
-      const explanation = (answer?.response || "").trim();
+      const explanation = (answer?.response || answer?.choices?.[0]?.message?.content || "").trim();
       if (!explanation) return json({ error: "AI gave no answer. Try again." }, 502, origin);
       return json({ explanation, model: MODEL }, 200, origin);
-    } catch {
+    } catch (error) {
+      console.error("AI explain failed", error?.message || error);
       return json({ error: "AI is busy or the free daily limit is finished. Try again later." }, 503, origin);
     }
   },
