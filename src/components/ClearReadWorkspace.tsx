@@ -71,6 +71,12 @@ type SpeechEngine = "piper" | "browser";
  * (Urdu, Punjabi, Hindi) and whenever Piper fails. */
 type VoiceMode = "piper" | "browser";
 const VOICE_MODE_KEY = "clearstudent-voice-mode";
+// Judge Demo Mode example text: a hard school letter, example only.
+const JUDGE_DEMO_READ_TEXT = `Dear student and family,
+
+We are pleased to inform you that your application for the scholarship programme has been received. However, before a final decision can be made, the school office requires additional documentation. Please submit proof of family income, your most recent school report, and a signed authorisation form no later than 15 January.
+
+If the required documents are not received before the deadline, your application may be excluded from consideration. If you need help understanding this letter, please contact the school office or ask a teacher you trust.`;
 type PiperProgress = { url: string; total: number; loaded: number };
 type PiperModule = {
   predict: (
@@ -425,6 +431,55 @@ export function ClearReadWorkspace() {
     if (section !== "read") stopSpeech();
     setStudentSection(section);
     setControlsOpen(false);
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+  };
+
+  // Judge Demo Mode: one click fills one example student plan across all
+  // 5 connected tools through the shared profile. Example only, no
+  // personal data, nothing sent anywhere: GradBuddy still runs only when
+  // its own button is pressed, Mini-Clear only on its own click.
+  const startJudgeDemo = () => {
+    stopSpeech();
+    const profile = readStudentProfile();
+    updateStudentProfile({
+      judgeDemo: true,
+      moneyGap: 1000,
+      moneyGapCurrency: profile.currency,
+      localNeed: "scholarship student help",
+      formSentence: "Students who fail to submit the signed authorisation form by 15 January will be excluded from the scholarship programme.",
+      gradeAverage: profile.gradeScale === 100 ? 65 : profile.gradeScale === 4 ? 2.75 : 6.5,
+      gradeTarget: profile.gradeScale === 100 ? 75 : profile.gradeScale === 4 ? 3.2 : 7.5,
+    });
+    setPasteText(JUDGE_DEMO_READ_TEXT);
+    setDocumentData({
+      title: "Judge Demo — Scholarship Letter",
+      source: "Example only · Judge Demo Mode",
+      text: JUDGE_DEMO_READ_TEXT,
+    });
+    setCurrentSentence(0);
+    setStudentSection("home");
+    setControlsOpen(false);
+    requestAnimationFrame(() =>
+      document.getElementById("judge-demo-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
+  const exitJudgeDemo = () => {
+    stopSpeech();
+    // Go home first so section effects cannot re-add demo plan values.
+    setStudentSection("home");
+    setControlsOpen(false);
+    updateStudentProfile({
+      judgeDemo: undefined,
+      moneyGap: undefined,
+      localNeed: undefined,
+      formSentence: undefined,
+      gradeAverage: undefined,
+      gradeTarget: undefined,
+    });
+    setPasteText("");
+    setDocumentData(SAMPLE_DOCUMENTS[0]!);
+    setCurrentSentence(0);
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   };
 
@@ -972,6 +1027,16 @@ export function ClearReadWorkspace() {
             >
               Neurodivergent? Click here
             </button>
+            <button
+              type="button"
+              className="clearread-hero-cta clearread-hero-cta-primary"
+              onClick={startJudgeDemo}
+            >
+              Judge Demo Mode — Try Demo
+            </button>
+            <p className="text-sm font-semibold text-muted-foreground">
+              One click fills an example student plan in all 5 tools.
+            </p>
           </div>
         </div>
       </section>
@@ -1008,6 +1073,47 @@ export function ClearReadWorkspace() {
           ))}
         </div>
       </nav>
+      )}
+
+      {planProfile.judgeDemo && (
+        <section id="judge-demo-panel" className="mx-auto mt-6 max-w-[1200px] scroll-mt-40 px-4 print:hidden sm:px-6" aria-label="Judge Demo Mode">
+          <div className="rounded-3xl border-2 border-primary bg-accent p-5 shadow-sm sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold uppercase tracking-[0.14em] text-primary">Judge Demo Mode</p>
+                <h2 className="mt-1 text-2xl font-extrabold tracking-tight">Demo student plan is ready</h2>
+                <p className="mt-2 max-w-3xl text-base leading-7 text-muted-foreground">
+                  Example only. No personal data. GradBuddy numbers come from the real GradBuddy API when you run it.
+                </p>
+              </div>
+              <button type="button" onClick={exitJudgeDemo}
+                className="min-h-11 shrink-0 rounded-full border border-primary bg-card px-5 text-sm font-bold text-primary">
+                Exit demo and clear example
+              </button>
+            </div>
+            <ol className="mt-5 grid gap-3 text-base leading-7 md:grid-cols-2 xl:grid-cols-5">
+              <li className="rounded-2xl bg-card p-4">1 · Money: University of Minnesota, Economics, family income $48,000 ready to run.</li>
+              <li className="rounded-2xl bg-card p-4">2 · Read: a hard scholarship letter, ready for Piper read-aloud.</li>
+              <li className="rounded-2xl bg-card p-4">3 · Form: scholarship form words and documents to prepare.</li>
+              <li className="rounded-2xl bg-card p-4">4 · Local: scholarship help search for Minneapolis.</li>
+              <li className="rounded-2xl bg-card p-4">5 · Grades: example grades and target are filled in.</li>
+            </ol>
+            <div className="mt-5 flex flex-wrap gap-3">
+              {([
+                ["money", "Open Money"],
+                ["read", "Open Read"],
+                ["form", "Open Form"],
+                ["local", "Open Local"],
+                ["grade", "Open Grades"],
+              ] as Array<[StudentSection, string]>).map(([id, label]) => (
+                <button key={id} type="button" onClick={() => goSection(id)}
+                  className="min-h-11 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground">
+                  {label} →
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {(

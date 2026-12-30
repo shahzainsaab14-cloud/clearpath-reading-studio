@@ -1041,7 +1041,7 @@ function useSiteLanguage() {
 function FormHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => void }) {
   const siteLang = useSiteLanguage();
   const profile = useStudentProfile();
-  const [formType, setFormType] = useState<FormType>("school");
+  const [formType, setFormType] = useState<FormType>(() => (readStudentProfile().judgeDemo ? "grant" : "school"));
   const { country, isManual: manual, pickCountry, followLanguageCountry } = useSharedCountry(siteLang);
   const countryLabel = countryLabelFor(country, siteLang);
   const guides = country === "IT" ? ITALY_GUIDES : genericGuides(country);
@@ -1152,8 +1152,8 @@ function FormHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => vo
 function GradePlan({ onNavigate }: { onNavigate?: (section: StudentSection) => void }) {
   const profile = useStudentProfile();
   const [scale, setScale] = useState<GradeScale>(() => readStudentProfile().gradeScale);
-  const [grades, setGrades] = useState(() => (scale === 100 ? "60, 70, 55, 80" : scale === 4 ? "2.5, 3.0, 2.0, 3.5" : "6, 7, 5, 8"));
-  const [target, setTarget] = useState(() => (scale === 100 ? "70" : scale === 4 ? "2.8" : "7"));
+  const [grades, setGrades] = useState(() => readStudentProfile().judgeDemo ? (scale === 100 ? "50, 60, 70, 80" : scale === 4 ? "2.0, 2.5, 3.0, 3.5" : "5, 6, 7, 8") : (scale === 100 ? "60, 70, 55, 80" : scale === 4 ? "2.5, 3.0, 2.0, 3.5" : "6, 7, 5, 8"));
+  const [target, setTarget] = useState(() => readStudentProfile().judgeDemo ? (scale === 100 ? "75" : scale === 4 ? "3.2" : "7.5") : (scale === 100 ? "70" : scale === 4 ? "2.8" : "7"));
   const [futureCount, setFutureCount] = useState("2");
   const max = scale;
   const example = scale === 10 ? "6, 7, 5, 8" : scale === 100 ? "60, 70, 55, 80" : "2.5, 3.0, 2.0, 3.5";
@@ -1257,7 +1257,7 @@ function GradePlan({ onNavigate }: { onNavigate?: (section: StudentSection) => v
 function LocalHelp({ onNavigate }: { onNavigate?: (section: StudentSection) => void }) {
   const siteLang = useSiteLanguage();
   const profile = useStudentProfile();
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState(() => (readStudentProfile().judgeDemo ? "Minneapolis" : ""));
   const [need, setNeed] = useState(() => readStudentProfile().localNeed || "free school books");
   useEffect(() => { if (profile.localNeed) setNeed(profile.localNeed); }, [profile.localNeed]);
   const placeFallback: Record<string, string> = { it: "la tua città", es: "tu ciudad", ur: "آپ کا شہر", uk: "твоє місто", "zh-CN": "你的城市" };

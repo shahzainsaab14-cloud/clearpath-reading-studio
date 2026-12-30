@@ -15,6 +15,8 @@ export type StudentProfile = {
   formSentence?: string;
   gradeAverage?: number;
   gradeTarget?: number;
+  // Judge Demo Mode: example student plan filled across all 5 tools.
+  judgeDemo?: boolean;
 };
 
 export const STUDENT_PROFILE_KEY = "clearstudent-student-profile";
@@ -73,6 +75,7 @@ export function readStudentProfile(): StudentProfile {
       formSentence: typeof parsed.formSentence === "string" && parsed.formSentence ? parsed.formSentence.slice(0, 480) : undefined,
       gradeAverage: typeof parsed.gradeAverage === "number" && parsed.gradeAverage > 0 ? parsed.gradeAverage : undefined,
       gradeTarget: typeof parsed.gradeTarget === "number" && parsed.gradeTarget > 0 ? parsed.gradeTarget : undefined,
+      judgeDemo: parsed.judgeDemo === true ? true : undefined,
     };
   } catch {
     return { ...DEFAULT_PROFILE };
